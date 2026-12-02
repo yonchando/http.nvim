@@ -1,7 +1,6 @@
 --- Named collections: one folder per collection in `state.collection_dir`, each
 --- holding `collection.json` and `env.json`. Creating, listing and choosing them.
-local collection = require("http-nvim.collection")
-local request_edit = require("http-nvim.request_edit")
+local collection = require("http-nvim.data.collection")
 local state = require("http-nvim.state")
 
 --- Folder names in `collection_dir`, sorted.
@@ -44,7 +43,11 @@ local function select(name)
         return true
     end
     if state.selected then
-        local closed, modified = request_edit.close_edit_bufs()
+        -- Unset when the edit module never loaded, i.e. no edit buffer was opened
+        local closed, modified = true, nil
+        if state.hooks.close_bufs then
+            closed, modified = state.hooks.close_bufs()
+        end
         if not closed then
             vim.notify("http-nvim: save or discard " .. modified .. " before switching collections; keeping '"
                 .. state.selected .. "'", vim.log.levels.ERROR)

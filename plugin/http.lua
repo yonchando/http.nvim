@@ -39,7 +39,7 @@ end, {
     complete = function(arglead)
         return vim.tbl_filter(function(name)
             return vim.startswith(name, arglead)
-        end, require("http-nvim.cookies").names())
+        end, require("http-nvim.data.cookies").names())
     end,
 })
 

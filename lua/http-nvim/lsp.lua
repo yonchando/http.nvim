@@ -6,9 +6,9 @@
 --- `{{key}}` on hover. A JSON body gets diagnostics, on each change, and
 --- formatting (`vim.lsp.buf.format()`). It reads the buffer straight from
 --- Neovim: `didOpen`/`didChange` only say when to check it again.
-local cookies = require("http-nvim.cookies")
-local dynamic = require("http-nvim.dynamic")
-local json = require("http-nvim.json")
+local cookies = require("http-nvim.data.cookies")
+local dynamic = require("http-nvim.run.dynamic")
+local json = require("http-nvim.format.json")
 local state = require("http-nvim.state")
 
 local kind = vim.lsp.protocol.CompletionItemKind

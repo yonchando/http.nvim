@@ -1,8 +1,8 @@
-local collections = require("http-nvim.collections")
-local cookies = require("http-nvim.cookies")
+local collections = require("http-nvim.data.collections")
+local cookies = require("http-nvim.data.cookies")
 local keymaps = require("http-nvim.keymaps")
-local panel = require("http-nvim.panel")
-local request = require("http-nvim.request")
+local panel = require("http-nvim.ui.panel")
+local request = require("http-nvim.run.request")
 local state = require("http-nvim.state")
 
 local M = {}

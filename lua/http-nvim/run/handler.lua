@@ -36,7 +36,7 @@
 ---@field response HandlerResponse|nil nil in a pre-request script
 ---@field pending table<string, { value: any, secret: boolean }> Variables set by the scripts so far, not saved yet
 
-local dynamic = require("http-nvim.dynamic")
+local dynamic = require("http-nvim.run.dynamic")
 
 -- The object whose `set(key, value)` and `secret(key, value)` set an environment variable
 local setter = "client.global"
@@ -218,7 +218,7 @@ local function eval_term(term, ctx)
         if ctx.pending[key] then
             return ctx.pending[key].value, nil
         end
-        local var = require("http-nvim.env").find(key)
+        local var = require("http-nvim.data.env").find(key)
         if not var or var.enabled == false then
             return nil, "variable '" .. key .. "' is not set"
         end
@@ -347,7 +347,7 @@ local function run(scripts, response)
         end
     end
     if #order > 0 then
-        require("http-nvim.env").set_vars(vim.tbl_map(function(key)
+        require("http-nvim.data.env").set_vars(vim.tbl_map(function(key)
             return { key = key, value = ctx.pending[key].value, secret = ctx.pending[key].secret }
         end, order))
         vim.notify("http-nvim: set " .. table.concat(order, ", "))

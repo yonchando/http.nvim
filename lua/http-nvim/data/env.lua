@@ -1,6 +1,6 @@
 --- Environment variables: loading and saving the environment file (Postman
 --- environment format), and replacing `{{key}}` with their values.
-local dynamic = require("http-nvim.dynamic")
+local dynamic = require("http-nvim.run.dynamic")
 local state = require("http-nvim.state")
 
 --- A variable of a Postman environment. Other fields Postman writes are kept as is.
@@ -185,8 +185,9 @@ local function set_vars(vars)
         end
     end
     if state.split and state.split.bufnr and vim.api.nvim_buf_is_valid(state.split.bufnr) then
-        -- The panel requires this module
-        require("http-nvim.panel").render()
+        if state.hooks.render then
+            state.hooks.render()
+        end
     end
 end
 

@@ -1,12 +1,12 @@
 --- Sending requests with curl and showing the response in a floating layout.
 local Layout = require("nui.layout")
 local Popup = require("nui.popup")
-local collection = require("http-nvim.collection")
+local collection = require("http-nvim.data.collection")
 local config = require("http-nvim.config")
-local env = require("http-nvim.env")
-local handler = require("http-nvim.handler")
-local json = require("http-nvim.json")
-local jetbrains = require("http-nvim.jetbrains")
+local env = require("http-nvim.data.env")
+local handler = require("http-nvim.run.handler")
+local json = require("http-nvim.format.json")
+local jetbrains = require("http-nvim.format.jetbrains")
 local keymaps = require("http-nvim.keymaps")
 local state = require("http-nvim.state")
 

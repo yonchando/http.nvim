@@ -1,12 +1,12 @@
 --- Edit buffers opened with `e`: a request in JetBrains HTTP format, the
 --- environment variables as `KEY=value` lines, or the scripts of the collection
 --- or a folder (`S`) as `< {% %}` and `> {% %}` blocks.
-local collection = require("http-nvim.collection")
-local env = require("http-nvim.env")
-local jetbrains = require("http-nvim.jetbrains")
+local collection = require("http-nvim.data.collection")
+local env = require("http-nvim.data.env")
+local jetbrains = require("http-nvim.format.jetbrains")
 local keymaps = require("http-nvim.keymaps")
 local lsp = require("http-nvim.lsp")
-local request = require("http-nvim.request")
+local request = require("http-nvim.run.request")
 local state = require("http-nvim.state")
 
 local write_collection = collection.write_collection
@@ -16,9 +16,11 @@ local write_env = env.write_env
 local send_request = request.send_request
 local scripts_for = request.scripts_for
 
---- The panel requires this module, so it is only required here once needed.
+--- The panel requires this module, so it registers its `render` in `state.hooks`.
 local function render()
-    require("http-nvim.panel").render()
+    if state.hooks.render then
+        state.hooks.render()
+    end
 end
 
 --- Keep open edit buffers in step with a renamed item: buffer names carry the item
@@ -507,6 +509,8 @@ local function close_edit_bufs()
     state.env_buf = nil
     return true, nil
 end
+
+state.hooks.close_bufs = close_edit_bufs
 
 return {
     close_edit_bufs = close_edit_bufs,

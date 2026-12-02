@@ -1,13 +1,13 @@
 --- The collection panel: rendering it and its keymaps.
 local Split = require("nui.split")
-local collection = require("http-nvim.collection")
-local collections = require("http-nvim.collections")
+local collection = require("http-nvim.data.collection")
+local collections = require("http-nvim.data.collections")
 local config = require("http-nvim.config")
-local request_edit = require("http-nvim.request_edit")
-local env = require("http-nvim.env")
-local jetbrains = require("http-nvim.jetbrains")
+local edit_ui = require("http-nvim.ui.edit")
+local env = require("http-nvim.data.env")
+local jetbrains = require("http-nvim.format.jetbrains")
 local keymaps = require("http-nvim.keymaps")
-local request = require("http-nvim.request")
+local request = require("http-nvim.run.request")
 local state = require("http-nvim.state")
 
 local ns = config.ns
@@ -21,10 +21,10 @@ local locate = collection.locate
 local unique_name = collection.unique_name
 local split_path = collection.split_path
 local ensure_folders = collection.ensure_folders
-local edit = request_edit.edit
-local edit_scripts_at_cursor = request_edit.edit_scripts_at_cursor
-local edit_bufs_under = request_edit.edit_bufs_under
-local rename_edit_bufs = request_edit.rename_edit_bufs
+local edit = edit_ui.edit
+local edit_scripts_at_cursor = edit_ui.edit_scripts_at_cursor
+local edit_bufs_under = edit_ui.edit_bufs_under
+local rename_edit_bufs = edit_ui.rename_edit_bufs
 local load_env = env.load_env
 local env_line = env.env_line
 local send_request = request.send_request
@@ -517,6 +517,8 @@ local function open()
     keymaps.map("delete", delete_item, bufnr)
     keymaps.map("undo", undo_delete, bufnr)
 end
+
+state.hooks.render = render
 
 return {
     open = open,

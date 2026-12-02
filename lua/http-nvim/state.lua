@@ -1,3 +1,7 @@
+---@class StateHooks
+---@field render fun()|nil Redraw the panel (set by `ui/panel.lua`)
+---@field close_bufs (fun(): boolean, string|nil)|nil Close every edit buffer, or name the modified one (set by `ui/edit.lua`)
+
 ---@class State
 ---@field collection_dir string Folder holding one folder per collection, set by `setup({ collection_dir })`
 ---@field selected string|nil Name of the chosen collection, a folder in `collection_dir`
@@ -24,6 +28,7 @@
 ---@field format_on_save boolean Format a request's JSON body when its edit buffer is saved, set by `setup({ format_on_save })`
 ---@field lsp { autotrigger: boolean }|false Completion server for edit buffers, set by `setup({ lsp })`; false when off
 ---@field view vim.fn.winsaveview.ret|nil Cursor and scroll of the panel when it was last closed, restored on open
+---@field hooks StateHooks UI callbacks, registered by the UI modules when they load, so lower layers never require them
 local state = {
     collection_dir = vim.fn.stdpath("data") .. "/http-nvim/collections",
     selected = nil,
@@ -49,6 +54,7 @@ local state = {
     deleted = {},
     lsp = { autotrigger = false },
     format_on_save = true,
+    hooks = {},
 }
 
 return state
