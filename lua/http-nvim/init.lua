@@ -1,9 +1,9 @@
 local collections = require("http-nvim.data.collections")
+local config = require("http-nvim.config")
 local cookies = require("http-nvim.data.cookies")
 local keymaps = require("http-nvim.keymaps")
 local panel = require("http-nvim.ui.panel")
 local request = require("http-nvim.run.request")
-local state = require("http-nvim.state")
 
 local M = {}
 
@@ -74,16 +74,16 @@ M.setup = function(opts)
         vim.validate("panel.size", opts.panel.size, function(v)
             return v == nil or (type(v) == "number" and v > 0) or (type(v) == "string" and v:match("^%d+%%$") ~= nil)
         end, "a positive number of columns/lines or a percentage like \"30%\"")
-        state.panel = vim.tbl_extend("force", state.panel, opts.panel)
+        config.panel = vim.tbl_extend("force", config.panel, opts.panel)
     end
     if opts.collection_dir then
-        state.collection_dir = (vim.fn.fnamemodify(vim.fn.expand(opts.collection_dir), ":p"):gsub("/$", ""))
+        config.collection_dir = (vim.fn.fnamemodify(vim.fn.expand(opts.collection_dir), ":p"):gsub("/$", ""))
     end
     if opts.lsp ~= nil then
-        state.lsp = opts.lsp and { autotrigger = type(opts.lsp) == "table" and opts.lsp.autotrigger == true } or false
+        config.lsp = opts.lsp and { autotrigger = type(opts.lsp) == "table" and opts.lsp.autotrigger == true } or false
     end
     if opts.format_on_save ~= nil then
-        state.format_on_save = opts.format_on_save
+        config.format_on_save = opts.format_on_save
     end
     if opts.keymaps then
         keymaps.configure(opts.keymaps)

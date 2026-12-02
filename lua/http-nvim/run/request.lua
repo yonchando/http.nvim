@@ -13,6 +13,10 @@ local state = require("http-nvim.state")
 local ns = config.ns
 local expand_env = env.expand_env
 
+--- The last request sent, for `<leader>hrp` and `<leader>hre`
+---@type ResponseView|nil
+local last_view = nil
+
 -- Also used outside the panel, whose syntax file defines it, e.g. by `<leader>hre` before the panel opens
 vim.api.nvim_set_hl(0, "httpNvimMethod", { link = "Keyword", default = true })
 
@@ -321,7 +325,7 @@ local function send_request(request, scripts, node)
         sidebar_right = {},
         boxes = { open_response_layout() },
     }
-    state.last_view = view
+    last_view = view
     show_view(view)
 
     local started = vim.uv.hrtime()
@@ -363,7 +367,7 @@ end
 
 --- Show the last request and its response again, without sending it.
 local function preview_last()
-    local view = state.last_view
+    local view = last_view
     if not view then
         vim.notify("http-nvim: no request sent yet")
         return
@@ -381,7 +385,7 @@ end
 --- is read again from its item: its edit buffer as it is now, saved or not, or
 --- else the item as saved. A request with no item is sent as it was.
 local function run_last()
-    local view = state.last_view
+    local view = last_view
     if not view then
         vim.notify("http-nvim: no request sent yet")
         return

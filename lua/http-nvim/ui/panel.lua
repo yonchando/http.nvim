@@ -25,9 +25,20 @@ local edit = edit_ui.edit
 local edit_scripts_at_cursor = edit_ui.edit_scripts_at_cursor
 local edit_bufs_under = edit_ui.edit_bufs_under
 local rename_edit_bufs = edit_ui.rename_edit_bufs
+local delete_edit_buf = edit_ui.delete_edit_buf
 local load_env = env.load_env
 local env_line = env.env_line
 local send_request = request.send_request
+
+--- The list that holds the item on each line
+---@type table<integer, PostmanItem[]>
+local line_lists = {}
+--- Item marked with `x` (cut) or `y` (copy), pasted by `p`
+---@type { node: PostmanItem, mode: "cut"|"copy" }|nil
+local clipboard = nil
+--- Cursor and scroll of the panel when it was last closed, restored on open
+---@type vim.fn.winsaveview.ret|nil
+local saved_view = nil
 
 -- After the name of a folder or request that has scripts of its own
 local script_mark = " ƒ"
@@ -61,7 +72,7 @@ local function render_items(nodes, depth, lines, parent_path)
         end
         state.line_nodes[#lines] = node
         state.line_paths[#lines] = path:sub(2)
-        state.line_lists[#lines] = nodes
+        line_lists[#lines] = nodes
         if state.expanded[node] then
             render_items(node.item, depth + 1, lines, path)
         end
@@ -92,7 +103,7 @@ local function render()
     table.insert(lines, "Collection (" .. count_requests({ item = state.items }) .. ")")
     state.line_nodes = {}
     state.line_paths = {}
-    state.line_lists = {}
+    line_lists = {}
     render_items(state.items, 0, lines, "")
 
     local bufnr = state.split.bufnr
@@ -102,7 +113,7 @@ local function render()
 
     -- Underline the item marked with `x` or `y`
     vim.api.nvim_buf_clear_namespace(bufnr, ns, 0, -1)
-    local clip = state.clipboard
+    local clip = clipboard
     for line, node in pairs(state.line_nodes) do
         if clip and node == clip.node then
             local text = lines[line]
@@ -159,7 +170,7 @@ local function rename_item()
         return
     end
     local kind = node.request and "request" or "folder"
-    input_item_name(kind, "Rename " .. kind .. ": ", node.name, state.line_lists[line], function(name)
+    input_item_name(kind, "Rename " .. kind .. ": ", node.name, line_lists[line], function(name)
         node.name = name
         rename_edit_bufs(node, (state.line_paths[line]:match("^(.*/)") or "") .. name, true)
         write_collection(state.collection_path)
@@ -174,23 +185,23 @@ local function clip_item(mode)
     if not node then
         return
     end
-    state.clipboard = { node = node, mode = mode }
+    clipboard = { node = node, mode = mode }
     render()
     vim.notify("http-nvim: " .. node.name .. " added to clipboard")
 end
 
 local function cancel_clipboard()
-    if not state.clipboard then
+    if not clipboard then
         return
     end
-    state.clipboard = nil
+    clipboard = nil
     render()
 end
 
 --- Paste the item from `x` (move it) or `y` (copy it) into the folder under the
 --- cursor, or to the top level on any other line.
 local function paste_item()
-    local clip = state.clipboard
+    local clip = clipboard
     if not clip then
         vim.notify("http-nvim: Clipboard empty! nothing to paste")
         return
@@ -225,13 +236,13 @@ local function paste_item()
 
     local from, index = locate(node)
     if not from or not index then
-        state.clipboard = nil
+        clipboard = nil
         render()
         vim.notify("http-nvim: '" .. node.name .. "' no longer exists", vim.log.levels.ERROR)
         return
     end
     if to == from then
-        state.clipboard = nil
+        clipboard = nil
         render()
         return
     end
@@ -250,7 +261,7 @@ local function paste_item()
 
     table.remove(from, index)
     table.insert(to, node)
-    state.clipboard = nil
+    clipboard = nil
     if target then
         state.expanded[target] = true
     end
@@ -269,7 +280,7 @@ local function move_sibling(delta)
     if not node then
         return
     end
-    local list = state.line_lists[line]
+    local list = line_lists[line]
     local from
     for i, item in ipairs(list) do
         if item == node then
@@ -297,7 +308,7 @@ local function new_item_target()
         node.item = node.item or {}
         return node.item, node
     elseif node then
-        return state.line_lists[line], nil
+        return line_lists[line], nil
     end
     return state.items, nil
 end
@@ -336,9 +347,9 @@ local function delete_item()
     end
     -- Writing them would no longer reach the collection, so close them
     for _, bufnr in ipairs(bufs) do
-        vim.api.nvim_buf_delete(bufnr, { force = true })
+        delete_edit_buf(bufnr)
     end
-    local siblings = state.line_lists[line]
+    local siblings = line_lists[line]
     for i, sibling in ipairs(siblings) do
         if sibling == node then
             table.remove(siblings, i)
@@ -464,8 +475,8 @@ local function open()
     state.split = Split({
         enter = true,
         relative = "editor",
-        position = state.panel.position,
-        size = state.panel.size,
+        position = config.panel.position,
+        size = config.panel.size,
         win_options = {
             winfixwidth = true,
             winfixheight = true,
@@ -483,9 +494,9 @@ local function open()
     state.split:mount()
 
     local winid = state.split.winid
-    if state.view then
+    if saved_view then
         -- Clamp in case the panel has fewer lines now
-        local view = vim.deepcopy(state.view)
+        local view = vim.deepcopy(saved_view)
 
         if view then
             view.lnum = math.min(view.lnum, vim.api.nvim_buf_line_count(state.split.bufnr))
@@ -500,7 +511,7 @@ local function open()
         buffer = state.split.bufnr,
         callback = function()
             if vim.api.nvim_get_current_win() == winid then
-                state.view = vim.fn.winsaveview()
+                saved_view = vim.fn.winsaveview()
             end
         end,
     })

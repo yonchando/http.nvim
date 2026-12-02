@@ -6,6 +6,7 @@
 --- `{{key}}` on hover. A JSON body gets diagnostics, on each change, and
 --- formatting (`vim.lsp.buf.format()`). It reads the buffer straight from
 --- Neovim: `didOpen`/`didChange` only say when to check it again.
+local config = require("http-nvim.config")
 local cookies = require("http-nvim.data.cookies")
 local dynamic = require("http-nvim.run.dynamic")
 local json = require("http-nvim.format.json")
@@ -547,11 +548,11 @@ end
 --- Attach the server to a request or scripts edit buffer, unless `setup({ lsp = false })`.
 ---@param bufnr integer
 local function attach(bufnr)
-    if not state.lsp then
+    if not config.lsp then
         return
     end
     local client_id = vim.lsp.start({ name = "http-nvim", cmd = server }, { bufnr = bufnr })
-    if client_id and state.lsp.autotrigger then
+    if client_id and config.lsp.autotrigger then
         vim.lsp.completion.enable(true, client_id, bufnr, { autotrigger = true })
     end
 end

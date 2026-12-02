@@ -2,6 +2,7 @@
 --- environment variables as `KEY=value` lines, or the scripts of the collection
 --- or a folder (`S`) as `< {% %}` and `> {% %}` blocks.
 local collection = require("http-nvim.data.collection")
+local config = require("http-nvim.config")
 local env = require("http-nvim.data.env")
 local jetbrains = require("http-nvim.format.jetbrains")
 local keymaps = require("http-nvim.keymaps")
@@ -16,6 +17,10 @@ local write_env = env.write_env
 local send_request = request.send_request
 local scripts_for = request.scripts_for
 
+--- Scripts buffer of the collection or a folder, opened with `S`
+---@type table<PostmanCollection|PostmanItem, integer>
+local script_bufs = {}
+
 --- The panel requires this module, so it registers its `render` in `state.hooks`.
 local function render()
     if state.hooks.render then
@@ -29,7 +34,7 @@ end
 ---@param path string The item's new slash-separated path
 ---@param renamed boolean Whether `item` itself is the renamed item
 local function rename_edit_bufs(item, path, renamed)
-    local scripts_buf = state.script_bufs[item]
+    local scripts_buf = script_bufs[item]
     if scripts_buf and vim.api.nvim_buf_is_valid(scripts_buf) then
         pcall(vim.api.nvim_buf_set_name, scripts_buf, "http-nvim-scripts://" .. path)
     end
@@ -58,7 +63,7 @@ end
 local function edit_bufs_under(node)
     local bufs = {}
     local function collect(item)
-        for _, bufnr in pairs({ state.edit_bufs[item], state.script_bufs[item] }) do
+        for _, bufnr in pairs({ state.edit_bufs[item], script_bufs[item] }) do
             if vim.api.nvim_buf_is_valid(bufnr) then
                 table.insert(bufs, bufnr)
             end
@@ -100,9 +105,9 @@ local function open_edit_window()
     end
     -- Only the panel is left, filling the screen: split it and give it back its size
     local panel_win = vim.api.nvim_get_current_win()
-    local position = state.panel.position
+    local position = config.panel.position
     local vertical = position == "left" or position == "right"
-    local size = state.panel.size
+    local size = config.panel.size
     if type(size) == "string" then
         size = math.floor((vertical and vim.o.columns or vim.o.lines) * tonumber(size:sub(1, -2)) / 100)
     end
@@ -112,6 +117,27 @@ local function open_edit_window()
         vim.api.nvim_win_set_width(panel_win, size)
     else
         vim.api.nvim_win_set_height(panel_win, size)
+    end
+end
+
+--- Delete an edit buffer without closing the windows that show it, as
+--- `nvim_buf_delete` would: since edit buffers open in the main window, that
+--- could leave the panel alone. Each such window shows its alternate buffer
+--- instead, or a new empty one.
+---@param bufnr integer
+local function delete_edit_buf(bufnr)
+    for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
+        vim.api.nvim_win_call(win, function()
+            local alt = vim.fn.bufnr("#")
+            if alt > 0 and alt ~= bufnr and vim.bo[alt].buflisted and vim.api.nvim_buf_is_loaded(alt) then
+                vim.api.nvim_win_set_buf(win, alt)
+            else
+                vim.cmd("enew")
+            end
+        end)
+    end
+    if vim.api.nvim_buf_is_valid(bufnr) then
+        vim.api.nvim_buf_delete(bufnr, { force = true })
     end
 end
 
@@ -136,7 +162,7 @@ local function create_edit_buf(name, filetype)
     for _, bufnr in pairs(state.edit_bufs) do
         tracked[bufnr] = true
     end
-    for _, bufnr in pairs(state.script_bufs) do
+    for _, bufnr in pairs(script_bufs) do
         tracked[bufnr] = true
     end
     if state.env_buf then
@@ -152,7 +178,7 @@ local function create_edit_buf(name, filetype)
                 vim.notify("http-nvim: buffer '" .. name .. "' has unsaved changes", vim.log.levels.ERROR)
                 return nil
             end
-            vim.api.nvim_buf_delete(bufnr, { force = true })
+            delete_edit_buf(bufnr)
         end
     end
 
@@ -341,7 +367,7 @@ end
 ---@param owner PostmanCollection|PostmanItem
 ---@param path string
 local function edit_scripts(owner, path)
-    local bufnr = state.script_bufs[owner]
+    local bufnr = script_bufs[owner]
     if bufnr and vim.api.nvim_buf_is_valid(bufnr) then
         if vim.api.nvim_buf_is_loaded(bufnr) then
             open_edit_window()
@@ -350,7 +376,7 @@ local function edit_scripts(owner, path)
         end
         vim.api.nvim_buf_delete(bufnr, { force = true })
     end
-    state.script_bufs[owner] = nil
+    script_bufs[owner] = nil
 
     bufnr = create_edit_buf("http-nvim-scripts://" .. path, "http")
     if not bufnr then
@@ -363,7 +389,7 @@ local function edit_scripts(owner, path)
     highlight_scripts(bufnr)
     open_edit_window()
     vim.api.nvim_set_current_buf(bufnr)
-    state.script_bufs[owner] = bufnr
+    script_bufs[owner] = bufnr
     lsp.attach(bufnr)
 
     vim.api.nvim_create_autocmd("BufWriteCmd", {
@@ -473,7 +499,7 @@ edit = function()
                 return
             end
             -- Only once the request reads fine: a failed save leaves the buffer as it was
-            if state.format_on_save then
+            if config.format_on_save then
                 lsp.format_bodies(bufnr)
                 lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
                 request, err, section, script, pre_script = jetbrains.from_lines(lines, node.request)
@@ -514,7 +540,7 @@ end
 --- nothing when one has unsaved changes.
 ---@return boolean closed, string|nil modified Name of a buffer with unsaved changes
 local function close_edit_bufs()
-    local bufs = vim.list_extend(vim.tbl_values(state.edit_bufs), vim.tbl_values(state.script_bufs))
+    local bufs = vim.list_extend(vim.tbl_values(state.edit_bufs), vim.tbl_values(script_bufs))
     table.insert(bufs, state.env_buf)
     bufs = vim.tbl_filter(vim.api.nvim_buf_is_valid, bufs)
     for _, bufnr in ipairs(bufs) do
@@ -523,10 +549,10 @@ local function close_edit_bufs()
         end
     end
     for _, bufnr in ipairs(bufs) do
-        vim.api.nvim_buf_delete(bufnr, { force = true })
+        delete_edit_buf(bufnr)
     end
     state.edit_bufs = {}
-    state.script_bufs = {}
+    script_bufs = {}
     state.env_buf = nil
     return true, nil
 end
@@ -535,6 +561,7 @@ state.hooks.close_bufs = close_edit_bufs
 
 return {
     close_edit_bufs = close_edit_bufs,
+    delete_edit_buf = delete_edit_buf,
     edit = edit,
     edit_scripts_at_cursor = edit_scripts_at_cursor,
     edit_bufs_under = edit_bufs_under,

@@ -1,16 +1,17 @@
---- Named collections: one folder per collection in `state.collection_dir`, each
+--- Named collections: one folder per collection in `config.collection_dir`, each
 --- holding `collection.json` and `env.json`. Creating, listing and choosing them.
 local collection = require("http-nvim.data.collection")
+local config = require("http-nvim.config")
 local state = require("http-nvim.state")
 
 --- Folder names in `collection_dir`, sorted.
 ---@return string[]
 local function list()
     local names = {}
-    if vim.fn.isdirectory(state.collection_dir) == 0 then
+    if vim.fn.isdirectory(config.collection_dir) == 0 then
         return names
     end
-    for name, type in vim.fs.dir(state.collection_dir) do
+    for name, type in vim.fs.dir(config.collection_dir) do
         if type == "directory" then
             table.insert(names, name)
         end
@@ -57,7 +58,7 @@ local function select(name)
             state.split:unmount()
         end
     end
-    local dir = state.collection_dir .. "/" .. name
+    local dir = config.collection_dir .. "/" .. name
     state.selected = name
     state.collection_path = dir .. "/collection.json"
     state.env_path = dir .. "/env.json"
@@ -76,7 +77,7 @@ local function create(name)
         vim.notify("http-nvim: invalid collection name '" .. name .. "'", vim.log.levels.ERROR)
         return
     end
-    local dir = state.collection_dir .. "/" .. name
+    local dir = config.collection_dir .. "/" .. name
     local ok, result = pcall(function()
         vim.fn.mkdir(dir, "p")
         local wrote_collection = write_new_json(dir .. "/collection.json", collection.empty(name))
@@ -102,7 +103,7 @@ end
 local function pick(on_done)
     local names = list()
     if #names == 0 then
-        vim.notify("http-nvim: no collections in " .. state.collection_dir
+        vim.notify("http-nvim: no collections in " .. config.collection_dir
             .. ", create one with :Http create <name>", vim.log.levels.WARN)
         return
     end
