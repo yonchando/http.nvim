@@ -57,6 +57,7 @@ end
 ---@field keymaps table<string, HttpNvimKeys>|nil Keys per action, replacing the defaults in `keymaps.lua`; `false` unmaps
 ---@field lsp { autotrigger: boolean|nil }|false|nil Completion in request edit buffers; `autotrigger` opens Neovim's own menu while typing, `false` turns it off
 ---@field format_on_save boolean|nil Format the JSON body when a request edit buffer is saved; defaults to true
+---@field panel { position: "left"|"right"|"top"|"bottom"|nil, size: integer|string|nil }|nil Where the panel opens and its size; defaults to `{ position = "right", size = 65 }`
 
 --- Configure the plugin. `collection_dir` may use `~` and environment variables.
 ---@param opts HttpNvimOptions|nil
@@ -65,6 +66,16 @@ M.setup = function(opts)
     vim.validate("collection_dir", opts.collection_dir, "string", true)
     vim.validate("lsp", opts.lsp, { "table", "boolean" }, true)
     vim.validate("format_on_save", opts.format_on_save, "boolean", true)
+    vim.validate("panel", opts.panel, "table", true)
+    if opts.panel then
+        vim.validate("panel.position", opts.panel.position, function(v)
+            return v == nil or vim.list_contains({ "left", "right", "top", "bottom" }, v)
+        end, "one of left, right, top, bottom")
+        vim.validate("panel.size", opts.panel.size, function(v)
+            return v == nil or (type(v) == "number" and v > 0) or (type(v) == "string" and v:match("^%d+%%$") ~= nil)
+        end, "a positive number of columns/lines or a percentage like \"30%\"")
+        state.panel = vim.tbl_extend("force", state.panel, opts.panel)
+    end
     if opts.collection_dir then
         state.collection_dir = (vim.fn.fnamemodify(vim.fn.expand(opts.collection_dir), ":p"):gsub("/$", ""))
     end

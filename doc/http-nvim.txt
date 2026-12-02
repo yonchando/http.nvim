@@ -123,6 +123,17 @@ format_on_save      Format the JSON body of a request when its edit
         format_on_save = false,
     })
 <
+panel               Where the panel opens and how big it is. `position`
+                    is `"left"`, `"right"`, `"top"` or `"bottom"`;
+                    `size` is its width (or height, at the top or
+                    bottom), a number of columns or a percentage such
+                    as `"30%"`. Defaults to
+                    `{ position = "right", size = 65 }`. >lua
+
+    require("http-nvim").setup({
+        panel = { size = 80 },
+    })
+<
 
 ==============================================================================
 3. COMMANDS                                           *http-nvim-commands*
@@ -216,6 +227,9 @@ g?                  Open this help.
 <CR> or =           Expand or collapse the folder under the cursor.
 e                   Edit the request under the cursor as a `.http` file
                     (JetBrains HTTP Client format); |:w| saves it.
+                    Edit buffers open in the main window you came from
+                    (or a new one beside the panel) and the cursor moves
+                    there; the panel stays open.
                     On the environment variables, edit them as
                     `KEY=value` lines; `# KEY=value` is a disabled
                     variable, which `{{key}}` does not use, and

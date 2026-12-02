@@ -71,27 +71,48 @@ local function edit_bufs_under(node)
     return bufs
 end
 
---- Split above the panel for an edit buffer; closing it returns to the panel.
-local function open_edit_window()
-    vim.cmd("aboveleft split")
+--- A window of the main area, i.e. not the panel and not floating.
+---@param win integer
+---@return boolean
+local function is_main_win(win)
+    local panel_win = state.split and state.split.winid
+    return win ~= 0 and win ~= panel_win and vim.api.nvim_win_is_valid(win)
+        and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage()
+        and vim.api.nvim_win_get_config(win).relative == ""
+end
 
-    local edit_win = vim.api.nvim_get_current_win()
-    vim.api.nvim_create_autocmd("WinClosed", {
-        pattern = tostring(edit_win),
-        once = true,
-        callback = function()
-            -- Only move focus if the user was in the edit window, not when it is closed from elsewhere
-            if vim.api.nvim_get_current_win() ~= edit_win then
-                return
+--- Move to the main area for an edit buffer, leaving the panel open: the window
+--- used before the panel, else any other one, else a new one beside the panel.
+local function open_edit_window()
+    local target = vim.fn.win_getid(vim.fn.winnr("#"))
+    if not is_main_win(target) then
+        target = nil
+        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+            if is_main_win(win) then
+                target = win
+                break
             end
-            vim.schedule(function()
-                local panel_win = state.split and state.split.winid
-                if panel_win and vim.api.nvim_win_is_valid(panel_win) then
-                    vim.api.nvim_set_current_win(panel_win)
-                end
-            end)
-        end,
-    })
+        end
+    end
+    if target then
+        vim.api.nvim_set_current_win(target)
+        return
+    end
+    -- Only the panel is left, filling the screen: split it and give it back its size
+    local panel_win = vim.api.nvim_get_current_win()
+    local position = state.panel.position
+    local vertical = position == "left" or position == "right"
+    local size = state.panel.size
+    if type(size) == "string" then
+        size = math.floor((vertical and vim.o.columns or vim.o.lines) * tonumber(size:sub(1, -2)) / 100)
+    end
+    local side = (position == "left" or position == "top") and "botright " or "topleft "
+    vim.cmd(side .. (vertical and "vsplit" or "split"))
+    if vertical then
+        vim.api.nvim_win_set_width(panel_win, size)
+    else
+        vim.api.nvim_win_set_height(panel_win, size)
+    end
 end
 
 --- Fire `BufWritePre` or `BufWritePost` for an edit buffer. Its `BufWriteCmd`

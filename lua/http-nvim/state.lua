@@ -28,6 +28,7 @@
 ---@field format_on_save boolean Format a request's JSON body when its edit buffer is saved, set by `setup({ format_on_save })`
 ---@field lsp { autotrigger: boolean }|false Completion server for edit buffers, set by `setup({ lsp })`; false when off
 ---@field view vim.fn.winsaveview.ret|nil Cursor and scroll of the panel when it was last closed, restored on open
+---@field panel { position: "left"|"right"|"top"|"bottom", size: integer|string } Where the panel opens and its width (or height), set by `setup({ panel })`
 ---@field hooks StateHooks UI callbacks, registered by the UI modules when they load, so lower layers never require them
 local state = {
     collection_dir = vim.fn.stdpath("data") .. "/http-nvim/collections",
@@ -54,6 +55,7 @@ local state = {
     deleted = {},
     lsp = { autotrigger = false },
     format_on_save = true,
+    panel = { position = "right", size = 65 },
     hooks = {},
 }
 

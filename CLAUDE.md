@@ -28,10 +28,9 @@ http.nvim is a Neovim plugin (pure Lua, LuaJIT) for browsing a Postman collectio
 
 How the panel and edit buffers work:
   - **Loading:** the collection is loaded once into `state.collection`, with `state.items` set to `collection.item`. The path is `state.collection_path`, i.e. `<collection_dir>/<selected>/collection.json`; a missing file starts an empty collection, created on the first save. Edits survive closing and reopening the panel because the collection isn't reloaded. Environment variables are loaded at the same time from `state.env_path`, a Postman environment, into `state.env`: its `values` list of `EnvVar` (`key`, `value`, `type`, `enabled`; other fields are kept). The older `{ "values": { key = value } }` map is still read and saved in Postman's shape. They are listed in file order as `KEY = value` lines under "Environment variables", disabled ones as `# KEY = value`, which `expand_env` skips.
-  - **Panel:** a nui.nvim `Split`, filetype `http-nvim`.
+  - **Panel:** a nui.nvim `Split`, filetype `http-nvim`, a right sidebar 65 columns wide by default (`state.panel`, set by `setup({ panel = { position, size } })`), with `winfixwidth`/`winfixheight`.
   - **Rendering:** `render()` rebuilds the lines and fills `state.line_nodes` and `state.line_paths` (both keyed by line number). Keymaps use them to find the item under the cursor. Folder expansion is kept in `state.expanded`, keyed by node table.
-  - **`e` (`edit()`):** opens the request in an `aboveleft split` of the panel. The buffer is named `http-nvim://<path>` and uses `buftype=acwrite`, `filetype=http`.
-    - Closing that window moves focus back to the panel (a `WinClosed` autocmd).
+  - **`e` (`edit()`):** opens the request in the main area (`open_edit_window`: the previous window, else any non-panel, non-floating one, else a new split beside the panel, which gets its size back) and moves the cursor there; the panel stays open. The buffer is named `http-nvim://<path>` and uses `buftype=acwrite`, `filetype=http`.
     - An unloaded leftover buffer with the same name is wiped and rebuilt.
     - Buffers are made by `create_edit_buf`. An untracked, unmodified buffer with the same name is wiped. If the name is taken by another tracked edit buffer (e.g. two requests with the same path) or by a modified buffer, it refuses before opening the split. `nvim_buf_set_name` would throw and leave a nameless listed buffer, which breaks `:wa` (E141).
   - **Saving an edit buffer (`BufWriteCmd`):**

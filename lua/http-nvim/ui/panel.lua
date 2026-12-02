@@ -464,7 +464,12 @@ local function open()
     state.split = Split({
         enter = true,
         relative = "editor",
-        size = "50%",
+        position = state.panel.position,
+        size = state.panel.size,
+        win_options = {
+            winfixwidth = true,
+            winfixheight = true,
+        },
         buf_options = {
             modifiable = false,
             readonly = false

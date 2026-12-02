@@ -93,6 +93,9 @@ require("http-nvim").setup({
     lsp = { autotrigger = false },
     -- Format the JSON body (one key per line, by 'shiftwidth') when an edit buffer is saved
     format_on_save = true,
+    -- Where the panel opens ("left", "right", "top" or "bottom") and its width
+    -- (or height): a number of columns, or a percentage like "30%"
+    panel = { position = "right", size = 65 },
 })
 ```
 
