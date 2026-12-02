@@ -1,120 +1,118 @@
---- Keymaps, customizable with `setup({ keymaps = { ... } })`. Each action maps to a
---- key, a list of keys, or `false` to leave it unmapped.
+--- The plugin's keys: buffer-local and fixed. Nothing is mapped globally; map the
+--- functions of `require("http-nvim")` yourself with `vim.keymap.set`.
 
----@alias HttpNvimKeys string|string[]|false
-
----@type table<string, HttpNvimKeys>
-local defaults = {
-    -- Global
-    open = "<leader>ho",
-    preview_last = "<leader>hrp",
-    run_last = "<leader>hre",
-    -- Panel and request edit buffers
-    send = "<leader>hrr",
-    -- Panel
-    help = "g?",
-    toggle = { "<CR>", "=" },
-    add = "a",
-    cut = "x",
-    copy = "y",
-    paste = "p",
-    cancel_clipboard = "<Esc>",
-    move_down = "]m",
-    move_up = "[m",
-    edit = "e",
-    edit_scripts = "S",
-    rename = "r",
-    delete = "D",
-    undo = "u",
-    -- Response layout
-    close = "q",
-    focus_headers = "<C-l>",
-    focus_response = "<C-h>",
+---@type table<string, string|string[]>
+local keys = {
+	-- Panel
+	help = "g?",
+	keymaps = "?",
+	activate = "<CR>",
+	toggle = "=",
+	add = "a",
+	cut = "x",
+	copy = "c",
+	paste = "p",
+	cancel_clipboard = "<Esc>",
+	move_down = "]m",
+	move_up = "[m",
+	edit = "e",
+	edit_scripts = "E",
+	rename = "r",
+	delete = "D",
+	undo = "u",
+	-- Request edit buffer
+	send = "<CR>",
+	-- Response buffer and popups
+	close = "q",
 }
 
 local descriptions = {
-    open = "Open the collection panel",
-    preview_last = "Show the last request again",
-    run_last = "Send the last request again",
-    send = "Send the request",
-    help = "Help",
-    toggle = "Expand or collapse",
-    add = "Add a request or folder",
-    cut = "Cut",
-    copy = "Copy",
-    paste = "Paste",
-    cancel_clipboard = "Clear the clipboard",
-    move_down = "Move down",
-    move_up = "Move up",
-    edit = "Edit",
-    edit_scripts = "Edit the scripts of the collection or folder",
-    rename = "Rename",
-    delete = "Delete",
-    undo = "Undo delete",
-    close = "Close",
-    focus_headers = "Go to the headers",
-    focus_response = "Go to the response",
+	help = "Help",
+	keymaps = "Show the keymaps",
+	activate = "Expand or collapse a folder, send a request",
+	toggle = "Expand or collapse a folder",
+	add = "Add a request or folder",
+	cut = "Cut",
+	copy = "Copy",
+	paste = "Paste",
+	cancel_clipboard = "Clear the clipboard",
+	move_down = "Move down",
+	move_up = "Move up",
+	edit = "Edit",
+	edit_scripts = "Edit the scripts of the collection or folder",
+	rename = "Rename",
+	delete = "Delete",
+	undo = "Undo delete",
+	send = "Send the request",
+	close = "Close the popup; leave the response for the previous buffer",
 }
 
-local current = vim.deepcopy(defaults)
+--- What the keymap list (`?`) shows: the keys by buffer, then the functions to
+--- map yourself.
+---@type { name: string, actions: string[]|nil, api: { name: string, desc: string }[]|nil }[]
+local groups = {
+	{
+		name = "Panel",
+		actions = {
+			"keymaps",
+			"help",
+			"activate",
+			"toggle",
+			"edit",
+			"edit_scripts",
+			"add",
+			"rename",
+			"delete",
+			"cut",
+			"copy",
+			"paste",
+			"cancel_clipboard",
+			"move_down",
+			"move_up",
+			"undo",
+		},
+	},
+	{ name = "Request edit buffer", actions = { "send" } },
+	{ name = "Response buffer", actions = { "close" } },
+	{
+		name = 'Map yourself: require("http-nvim").…',
+		api = {
+			{ name = "open()", desc = "Open the collection panel" },
+			{ name = "pick()", desc = "Choose a collection and open it" },
+			{ name = "send()", desc = "Send the request (edit buffer or panel)" },
+			{ name = "preview_last()", desc = "Show the last response again" },
+			{ name = "run_last()", desc = "Send the last request again" },
+		},
+	},
+}
 
---- Global keys set by `apply_global`, removed before setting new ones.
----@type string[]
-local global_lhs = {}
-
----@param keys HttpNvimKeys
+--- The keys of `action`, e.g. `{ "g?" }`.
+---@param action string
 ---@return string[]
-local function lhs_list(keys)
-    if not keys then
-        return {}
-    end
-    return type(keys) == "table" and keys or { keys }
+local function keys_of(action)
+	local lhs = keys[action]
+	return type(lhs) == "table" and lhs or { lhs }
 end
 
---- Merge user keymaps over the defaults; an action given replaces its default keys.
----@param user table<string, HttpNvimKeys>|nil
-local function configure(user)
-    vim.validate("keymaps", user, "table", true)
-    for action, keys in pairs(user or {}) do
-        if defaults[action] == nil then
-            error("http-nvim: unknown keymap '" .. tostring(action) .. "'")
-        end
-        local ok = keys == false or type(keys) == "string"
-            or (type(keys) == "table" and vim.iter(keys):all(function(k) return type(k) == "string" end))
-        if not ok then
-            error("http-nvim: keymaps." .. action .. " must be a key, a list of keys, or false")
-        end
-        current[action] = keys
-    end
+---@param action string
+---@return string
+local function describe(action)
+	return descriptions[action]
 end
 
---- Map `action`'s keys in normal mode.
+--- Map `action`'s keys in normal mode in `bufnr`.
 ---@param action string
 ---@param rhs function
----@param bufnr integer|nil Buffer-local when given
+---@param bufnr integer
 local function map(action, rhs, bufnr)
-    for _, lhs in ipairs(lhs_list(current[action])) do
-        vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = "http-nvim: " .. descriptions[action] })
-    end
-end
-
---- (Re)set the global keymaps. Keys set by an earlier call are removed first, so a
---- `setup()` after the plugin file loaded replaces them.
----@param actions table<string, function>
-local function apply_global(actions)
-    for _, lhs in ipairs(global_lhs) do
-        pcall(vim.keymap.del, "n", lhs)
-    end
-    global_lhs = {}
-    for action, rhs in pairs(actions) do
-        map(action, rhs)
-        vim.list_extend(global_lhs, lhs_list(current[action]))
-    end
+	for _, lhs in ipairs(keys_of(action)) do
+		vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = "http-nvim: " .. descriptions[action] })
+	end
 end
 
 return {
-    defaults = defaults,
-    configure = configure,
-    map = map,
-    apply_global = apply_global,
+	groups = groups,
+	keys_of = keys_of,
+	describe = describe,
+	map = map,
 }

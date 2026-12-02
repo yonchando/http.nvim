@@ -1,6 +1,7 @@
 ---@class StateHooks
 ---@field render fun()|nil Redraw the panel (set by `ui/panel.lua`)
 ---@field close_bufs (fun(): boolean, string|nil)|nil Close every edit buffer, or name the modified one (set by `ui/edit.lua`)
+---@field show_response fun(view: ResponseView, reveal: boolean)|nil Show a request and its response (set by `ui/response.lua`)
 
 ---@class State
 ---@field selected string|nil Name of the chosen collection, a folder in `collection_dir`

@@ -1,9 +1,12 @@
 local collections = require("http-nvim.data.collections")
 local config = require("http-nvim.config")
 local cookies = require("http-nvim.data.cookies")
-local keymaps = require("http-nvim.keymaps")
+local edit = require("http-nvim.ui.edit")
 local panel = require("http-nvim.ui.panel")
 local request = require("http-nvim.run.request")
+local state = require("http-nvim.state")
+-- Registers `state.hooks.show_response`, which shows what `request` sends
+require("http-nvim.ui.response")
 
 local M = {}
 
@@ -42,19 +45,21 @@ end
 --- Open the selected collection's cookie jar file.
 M.edit_cookies = cookies.edit
 
---- Set the global keymaps (`open`, `preview_last`, `run_last`). Called by the plugin
---- file, and again by `setup()` so that keymaps given there replace them.
-M.map_global_keys = function()
-    keymaps.apply_global({
-        open = M.open,
-        preview_last = M.preview_last,
-        run_last = M.run_last,
-    })
+--- Send the request: the request edit buffer as it is now (saved or not), or the
+--- request under the cursor in the panel.
+M.send = function()
+    local bufnr = vim.api.nvim_get_current_buf()
+    if edit.send_buffer(bufnr) then
+        return
+    end
+    if state.split and bufnr == state.split.bufnr and panel.send_at_cursor() then
+        return
+    end
+    vim.notify("http-nvim: no request here to send")
 end
 
 ---@class HttpNvimOptions
 ---@field collection_dir string|nil Folder holding one folder per collection; defaults to `stdpath("data")/http-nvim/collections`
----@field keymaps table<string, HttpNvimKeys>|nil Keys per action, replacing the defaults in `keymaps.lua`; `false` unmaps
 ---@field lsp { autotrigger: boolean|nil }|false|nil Completion in request edit buffers; `autotrigger` opens Neovim's own menu while typing, `false` turns it off
 ---@field format_on_save boolean|nil Format the JSON body when a request edit buffer is saved; defaults to true
 ---@field panel { position: "left"|"right"|"top"|"bottom"|nil, size: integer|string|nil }|nil Where the panel opens and its size; defaults to `{ position = "right", size = 65 }`
@@ -85,9 +90,9 @@ M.setup = function(opts)
     if opts.format_on_save ~= nil then
         config.format_on_save = opts.format_on_save
     end
-    if opts.keymaps then
-        keymaps.configure(opts.keymaps)
-        M.map_global_keys()
+    if opts.keymaps ~= nil then
+        vim.notify("http-nvim: the keymaps option was removed; map require('http-nvim') functions"
+            .. " with vim.keymap.set, see :h http-nvim-keymaps", vim.log.levels.WARN)
     end
 end
 

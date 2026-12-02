@@ -22,8 +22,9 @@ browse, edit and send them without leaving Neovim.
   it back to the collection.
 - Keep environment variables per collection and use them in requests as
   `{{key}}`.
-- Send a request with curl and see the status, response and headers in a
-  floating window.
+- Send a request with curl and see it in a response buffer: the method and
+  URL, the request and response headers, then the body, highlighted as JSON
+  or HTML.
 - Set environment variables from the response with a `> {% %}` response
   handler, see |http-nvim-response-handler|.
 - Set them before a request with a `< {% %}` pre-request script, and run
@@ -44,9 +45,10 @@ Requirements:
 
 Quick start:
 1. `:Http create my-api` to create a collection.
-2. `<leader>ho` to open the panel, then `a` to add a request.
+2. `:Http` to open the panel, then `a` to add a request.
 3. Fill in the request and save it with |:w|.
-4. `<leader>hrr` on the request to send it.
+4. <CR> in the request (or on it in the panel) to send it.
+5. Map the functions you use to keys of your own, see |http-nvim-keymaps|.
 
 ==============================================================================
 2. CONFIGURATION                                         *http-nvim-config*
@@ -63,19 +65,6 @@ folders are kept: >lua
 collection_dir      Folder holding one folder per collection. Defaults
                     to `stdpath("data")/http-nvim/collections`. May use
                     `~` and environment variables.
-keymaps             Keys per action, see |http-nvim-keymaps|. Each value
-                    is a key, a list of keys, or `false` to leave the
-                    action unmapped. An action you set replaces its
-                    default keys; the others keep theirs. >lua
-
-    require("http-nvim").setup({
-        keymaps = {
-            open = "<leader>o",
-            send = { "<leader>s", "S" },
-            undo = false,
-        },
-    })
-<
 lsp                 Completion in request edit buffers, from a language
                     server built into the plugin (no install needed).
                     It completes `{{key}}` with the environment
@@ -174,57 +163,49 @@ The cookie commands work on the jar of the chosen collection,
 ==============================================================================
 4. KEYMAPS                                             *http-nvim-keymaps*
 
-Every key can be changed with the `keymaps` option of `setup()`
-(|http-nvim-config|). Use the action name from this table as the key.
-Panel keys work in the panel, and response keys in the layout that
-`send` opens.
+The plugin maps no global keys, and its buffer keys are fixed. Map the
+functions you want with |vim.keymap.set()|, e.g. >lua
 
-  Action            Default key   Description
-  `open`              <leader>ho    Open the collection panel (anywhere)
-  `preview_last`      <leader>hrp   Show the last response again (anywhere)
-  `run_last`          <leader>hre   Send the last request again (anywhere)
-  `send`              <leader>hrr   Send the request (panel, edit buffer)
-  `help`              g?            Open this help
-  `toggle`            <CR> and =    Expand or collapse a folder
-  `edit`              e             Edit a request, the variables or the
-                                  collection's scripts
-  `edit_scripts`      S             Edit the scripts of the collection or
-                                  folder
-  `rename`            r             Rename a request or folder
-  `add`               a             Add a request or folder
-  `delete`            D             Delete a request or folder
-  `cut`               x             Cut, to move with paste
-  `copy`              y             Copy, to duplicate with paste
-  `paste`             p             Paste the cut or copied item
-  `cancel_clipboard`  <Esc>         Cancel a cut or copy
-  `move_down`         ]m            Move down among its siblings
-  `move_up`           [m            Move up among its siblings
-  `undo`              u             Undo the last delete
-  `close`             q             Close the response layout
-  `focus_headers`     <C-l>         Go to the headers box (response)
-  `focus_response`    <C-h>         Go to the response box (headers)
+    local http = require("http-nvim")
+    vim.keymap.set("n", "<leader>ho", http.open, { desc = "http-nvim: open the panel" })
+    vim.keymap.set("n", "<leader>hrr", http.send, { desc = "http-nvim: send the request" })
+    vim.keymap.set("n", "<leader>hrp", http.preview_last, { desc = "http-nvim: show the last response" })
+    vim.keymap.set("n", "<leader>hre", http.run_last, { desc = "http-nvim: send the last request again" })
+<
+Functions of `require("http-nvim")`:
 
-Each key is described below.
-
-<leader>ho          Open the collection panel. If no collection is chosen
+open()              Open the collection panel. If no collection is chosen
                     yet, ask which one first, as |:Http| does.
-<leader>hrp         Show the last request and its response again,
+pick()              Choose a collection, then open it in the panel.
+send()              Send the request: the request edit buffer as it is
+                    now (saved or not), or the request under the cursor
+                    in the panel. `{{key}}` is replaced with the
+                    environment variable, and `{{$name}}` with a dynamic
+                    variable (|http-nvim-dynamic|). See
+                    |http-nvim-response| for what it shows. When
+                    `Content-Type` is JSON (`application/json`, or a type
+                    ending in `+json`) and the body as sent isn't valid
+                    JSON (e.g. a trailing comma), a warning says where;
+                    the request is still sent.
+preview_last()      Show the last request and its response again,
                     without sending it.
-<leader>hre         Send the last request again, as it is now: from its
+run_last()          Send the last request again, as it is now: from its
                     edit buffer if open (saved or not), else as saved.
-<leader>hrr         Send the request under the cursor, or the edit
-                    buffer as it is now, and show the response.
-                    `{{key}}` is replaced with the environment variable,
-                    and `{{$name}}` with a dynamic variable
-                    (|http-nvim-dynamic|). The headers box shows the
-                    request headers, then the body as sent (with
-                    `{{key}}` replaced), then the response headers.
-                    When `Content-Type` is JSON (`application/json`, or
-                    a type ending in `+json`) and the body as sent isn't
-                    valid JSON (e.g. a trailing comma), a warning says
-                    where; the request is still sent.
+
+Keys in the request edit buffer:
+
+<CR>                Send the request, as send() does.
+
+Keys in the panel (opening another buffer in the panel's window, e.g. from
+a buffer line, closes the panel and shows that buffer in the main window):
+
 g?                  Open this help.
-<CR> or =           Expand or collapse the folder under the cursor.
+?                   Show the keys in a floating window, by buffer, and
+                    the functions to map yourself. q, <Esc> or ? close
+                    it.
+<CR>                On a folder, expand or collapse it. On a request,
+                    send it, as send() does.
+=                   Expand or collapse the folder under the cursor.
 e                   Edit the request under the cursor as a `.http` file
                     (JetBrains HTTP Client format); |:w| saves it.
                     Edit buffers open in the main window you came from
@@ -235,8 +216,8 @@ e                   Edit the request under the cursor as a `.http` file
                     variable, which `{{key}}` does not use, and
                     `KEY=value # secret` a secret one (Postman type
                     `secret`), whose value the panel masks.
-                    On "Collection scripts", edit them as S does.
-S                   Edit the scripts of the folder under the cursor, or
+                    On "Collection scripts", edit them as E does.
+E                   Edit the scripts of the folder under the cursor, or
                     of the collection on its "Collection scripts" line,
                     see |http-nvim-scripts|. On a request, edit it as e
                     does: its own scripts are in its edit buffer.
@@ -247,7 +228,7 @@ D                   Delete the request or folder under the cursor, after
                     confirming.
 x                   Cut the request or folder under the cursor, to move
                     it with p.
-y                   Copy the request or folder under the cursor, to
+c                   Copy the request or folder under the cursor, to
                     duplicate it with p.
 p                   Paste into the folder under the cursor, or at the top
                     level.
@@ -256,19 +237,56 @@ p                   Paste into the folder under the cursor, or at the top
 [m                  Move the request or folder up among its siblings.
 u                   Undo the last delete. With 'undofile' set, this
                     works after restarting Neovim.
-q                   In the response layout: close it.
-<C-l>               In the response layout: go to the headers box.
-<C-h>               In the response layout: go back to the response.
+Keys in the response buffer:
+
+q                   Go back to the buffer shown before it.
+
+                                                   *http-nvim-response*
+Response buffer ~
+
+Sending a request shows it in the buffer `http-nvim-response://` (filetype
+`http-nvim-response`), in the main window in place of its buffer, as e
+does, and moves the cursor there; the panel stays open. Every request
+reuses that buffer. It is a listed buffer like any other: leaving it (q,
+|:bnext|, ...) doesn't close it, and |:buffer| or your buffer list brings
+it back. A response that arrives while it is hidden fills it in the
+background without showing it; preview_last() shows it. q goes back to the
+buffer shown before it, e.g. the request's edit buffer.
+It holds, one section after another with a blank line between:
+
+    POST https://api.example.com/login        HTTP 200 41 ms
+
+    > POST /login HTTP/1.1
+    > Content-Type: application/json
+    >
+    > {"user": "a"}
+
+    < HTTP/1.1 200 OK
+    < Content-Type: application/json
+
+    {
+      "token": "..."
+    }
+
+The first line is the method and URL, with the status and time after it
+("Sending..." until the response arrives). Then the request headers (`> `)
+with the body as sent (`{{key}}` replaced), the response headers (`< `),
+and the body. A JSON body is laid out one key per line, in the server's
+key order, and highlighted by the tree-sitter `json` parser; an HTML body
+(`Content-Type` with `html`) by the `html` parser. Other bodies are plain
+text. When curl fails, its message is the body.
 
 ==============================================================================
 5. HIGHLIGHTS                                       *http-nvim-highlights*
 
 The panel buffer (filetype `http-nvim`) defines these groups, styled after
-vim-fugitive. Override any of them with |:highlight|.
+vim-fugitive. Override any of them with |:highlight|. Its first line,
+`󰘥 Help<g?> Keymap<?>`, starts with a Nerd Font icon.
 
   httpNvimHeader       Header label, e.g. `Env:`        links to |hl-Label|
-  httpNvimHelpHeader   The `Help:` label               links to httpNvimHeader
-  httpNvimHelpTag      Key after `Help:`, e.g. `g?`      links to Tag
+  httpNvimHelpIcon     Icon on the first line          links to httpNvimHelpHeader
+  httpNvimHelpHeader   `Help` and `Keymap` labels        links to httpNvimHeader
+  httpNvimHelpTag      Keys in `<g?>` and `<?>`           links to Tag
   httpNvimHeading      Section heading                 links to PreProc
   httpNvimCount        Section count, the `N` in `(N)`   links to Number
   httpNvimEntry        Entry key in `KEY = value`       links to Identifier
@@ -282,15 +300,25 @@ vim-fugitive. Override any of them with |:highlight|.
   httpNvimRequest      Request name                    not linked
   httpNvimScriptMark   `ƒ` after an item with scripts    links to Special
   httpNvimCut          Item cut with |x|                underlined
-  httpNvimCopy         Item copied with |y|             links to httpNvimCut
+  httpNvimCopy         Item copied with `c`             links to httpNvimCut
 
-In scripts buffers (`S`, |http-nvim-scripts|), the code inside `< {% %}`
+In scripts buffers (`E`, |http-nvim-scripts|), the code inside `< {% %}`
 and `> {% %}` is highlighted as JavaScript by tree-sitter (the `javascript`
 parser, `:TSInstall javascript`), or by Vim's JavaScript syntax when that
 parser isn't installed. These groups mark the rest:
 
   httpNvimScriptsMarker   `< {%`, `> {%` and `%}`          links to PreProc
   httpNvimScriptsComment  `# ...` lines                  links to Comment
+
+The response buffer (|http-nvim-response|) uses httpNvimMethod and:
+
+  httpNvimResponsePrefix     `>` and `<`                    links to Comment
+  httpNvimResponseHeader     Header name                    links to Identifier
+  httpNvimResponseStartLine  Request line, status line      links to Title
+  httpNvimResponseOk         Status 1xx and 2xx             links to DiagnosticOk
+  httpNvimResponseWarn       Status 3xx and 4xx             links to DiagnosticWarn
+  httpNvimResponseError      Status 5xx, curl failure       links to DiagnosticError
+  httpNvimResponsePending    "Sending..."                   links to Comment
 
 ==============================================================================
 6. RESPONSE HANDLER                           *http-nvim-response-handler*
@@ -312,7 +340,7 @@ updated if it exists, and `env.json` is saved: >http
 <
 A one-line `> {% ... %}` works too. The script is saved with |:w| as the
 request's Postman `test` event, and runs when sending from the panel, the
-edit buffer or with `<leader>hre`. The collection and its folders can have
+edit buffer or with run_last(). The collection and its folders can have
 response handlers too, run before the request's own, see
 |http-nvim-scripts|.
 
@@ -417,7 +445,7 @@ it is. In a response handler, the call is reported and ignored.
 
 The collection and each folder can also have both kinds of script, run
 around every request inside them, like Postman's collection and folder
-scripts. Press `S` on a folder in the panel, or on the "Collection scripts"
+scripts. Press `E` on a folder in the panel, or on the "Collection scripts"
 line (`e` works there too), to edit them in a buffer of their own: >http
 
     # Before each request in 'auth': ...

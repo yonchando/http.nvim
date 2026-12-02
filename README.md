@@ -5,7 +5,7 @@ Keep your API requests in Postman collections and browse, edit and send them wit
 - Browse a collection's folders and requests in a side panel
 - Edit a request as a `.http` file (JetBrains HTTP Client format) and save it back to the collection
 - Keep environment variables per collection and use them in requests as `{{key}}`
-- Send a request with curl and see the status, response and headers in a floating window, with the body as sent below the request headers (and a warning when a JSON body doesn't parse)
+- Send a request with curl and see it in a response buffer in the main window: method and URL, request headers with the body as sent, response headers, then the body, highlighted as JSON or HTML (and a warning when a JSON body you send doesn't parse)
 
 > [!CAUTION]
 > **Breaking changes.** This is a rewrite. Requests now live in Postman collections browsed from a panel, instead of being run from any `.http` file. The `:HttpRun`, `:HttpResult`, `:HttpRerun`, `:HttpClose` and `:HttpHistory` commands are gone, and so are `http.last_result` and the old keymaps.
@@ -58,35 +58,6 @@ All options are optional; these are the defaults:
 require("http-nvim").setup({
     -- Folder holding one folder per collection
     collection_dir = vim.fn.stdpath("data") .. "/http-nvim/collections",
-    -- Keys per action: a key, a list of keys, or false to leave it unmapped.
-    -- An action you set replaces its default keys; the others keep theirs.
-    keymaps = {
-        -- anywhere
-        open = "<leader>ho",
-        preview_last = "<leader>hrp",
-        run_last = "<leader>hre",
-        -- panel and request edit buffer
-        send = "<leader>hrr",
-        -- panel
-        help = "g?",
-        toggle = { "<CR>", "=" },
-        edit = "e",
-        edit_scripts = "S",
-        rename = "r",
-        add = "a",
-        delete = "D",
-        cut = "x",
-        copy = "y",
-        paste = "p",
-        cancel_clipboard = "<Esc>",
-        move_down = "]m",
-        move_up = "[m",
-        undo = "u",
-        -- response window
-        close = "q",
-        focus_headers = "<C-l>",
-        focus_response = "<C-h>",
-    },
     -- Completion in request edit buffers from a built-in language server, or false.
     -- autotrigger opens Neovim's own completion menu while typing; leave it off
     -- with a completion plugin (blink.cmp, nvim-cmp), which picks the server up itself.
@@ -111,9 +82,9 @@ Both can be imported into Postman, and Postman exports (a collection, and an env
 ## Usage
 
 1. `:Http create my-api` to create a collection
-2. `<leader>ho` to open the panel (it asks which collection to use the first time), then `a` to add a request
+2. `:Http` to open the panel (it asks which collection to use), then `a` to add a request
 3. Fill in the request and save it with `:w`
-4. `<leader>hrr` on the request to send it
+4. `<CR>` in the request, or on it in the panel, to send it
 
 A request in the edit buffer looks like this:
 
@@ -158,7 +129,7 @@ Idempotency-Key: {{order_id}}
 
 Dynamic variables make a new value each time, in a script (`$random.email`) or anywhere in a request (`{{$random.email}}`). They follow the JetBrains names and are built in, with nothing to install: `$uuid`, `$timestamp`, `$isoTimestamp`, `$randomInt`, `$random.uuid`, `$random.integer(from, to)`, `$random.float(from, to)`, `$random.alphabetic(length)`, `$random.alphanumeric(length)`, `$random.hexadecimal(length)` and `$random.email`. See `:h http-nvim-dynamic`.
 
-The collection and each folder can have both kinds of script too, run around every request inside them, like Postman's collection and folder scripts. Press `S` on a folder in the panel, or on the "Collection scripts" line, to edit them. When sending, the pre-request scripts run from the collection's, then each folder's, down to the request's own, and after the response the handlers run in the same order. See `:h http-nvim-scripts`.
+The collection and each folder can have both kinds of script too, run around every request inside them, like Postman's collection and folder scripts. Press `E` on a folder in the panel, or on the "Collection scripts" line, to edit them. When sending, the pre-request scripts run from the collection's, then each folder's, down to the request's own, and after the response the handlers run in the same order. See `:h http-nvim-scripts`.
 
 In an edit buffer, a built-in language server completes `{{key}}` with the environment variables, the method, header names and common values, cookie names from the collection's jar (in a `Cookie:` header and in `response.cookiesByName("")`), the script API inside `< {% %}` and `> {% %}`, and variable names in `client.global.get("")`. `K` on a `{{key}}` shows its value (masked when secret), or that it is disabled or not set. A completion plugin shows it like any LSP source; without one, use `<C-x><C-o>` or set `lsp = { autotrigger = true }`.
 
@@ -179,25 +150,43 @@ Press `e` on the environment variables in the panel to edit them as `KEY=value` 
 
 ### Keymaps
 
-| Key | Action | Description |
+The plugin maps no global keys. Map the functions you use yourself:
+
+```lua
+local http = require("http-nvim")
+vim.keymap.set("n", "<leader>ho", http.open, { desc = "http-nvim: open the panel" })
+vim.keymap.set("n", "<leader>hrr", http.send, { desc = "http-nvim: send the request" })
+vim.keymap.set("n", "<leader>hrp", http.preview_last, { desc = "http-nvim: show the last response" })
+vim.keymap.set("n", "<leader>hre", http.run_last, { desc = "http-nvim: send the last request again" })
+```
+
+| Function | Description |
+|---|---|
+| `open()` | Open the collection panel (asks for a collection the first time) |
+| `pick()` | Choose a collection and open it |
+| `send()` | Send the request: the edit buffer as it is now, or the request under the cursor in the panel |
+| `preview_last()` | Show the last response again |
+| `run_last()` | Send the last request again |
+
+The keys inside the plugin's buffers are fixed:
+
+| Key | Where | Description |
 |---|---|---|
-| `<leader>ho` | `open` | Open the collection panel |
-| `<leader>hrp` | `preview_last` | Show the last response again |
-| `<leader>hre` | `run_last` | Send the last request again |
-| `<leader>hrr` | `send` | Send the request (panel, edit buffer) |
-| `g?` | `help` | Open the help |
-| `<CR>` `=` | `toggle` | Expand or collapse a folder |
-| `e` | `edit` | Edit a request, the variables or the collection's scripts |
-| `S` | `edit_scripts` | Edit the scripts of the collection or folder |
-| `r` | `rename` | Rename a request or folder |
-| `a` | `add` | Add a request or folder (`a/b/name` also creates the folders) |
-| `D` | `delete` | Delete a request or folder |
-| `x` / `y` / `p` | `cut` / `copy` / `paste` | Move or duplicate a request or folder |
-| `<Esc>` | `cancel_clipboard` | Cancel a cut or copy |
-| `]m` / `[m` | `move_down` / `move_up` | Move among its siblings |
-| `u` | `undo` | Undo the last delete |
-| `q` | `close` | Close the response window |
-| `<C-l>` / `<C-h>` | `focus_headers` / `focus_response` | Switch between the response and headers |
+| `<CR>` | panel | Expand or collapse a folder, send a request |
+| `=` | panel | Expand or collapse a folder |
+| `?` | panel | Show the keys in a floating window |
+| `g?` | panel | Open the help |
+| `e` | panel | Edit a request, the variables or the collection's scripts |
+| `E` | panel | Edit the scripts of the collection or folder |
+| `r` | panel | Rename a request or folder |
+| `a` | panel | Add a request or folder (`a/b/name` also creates the folders) |
+| `D` | panel | Delete a request or folder |
+| `x` / `c` / `p` | panel | Move or duplicate a request or folder |
+| `<Esc>` | panel | Cancel a cut or copy |
+| `]m` / `[m` | panel | Move among its siblings |
+| `u` | panel | Undo the last delete |
+| `<CR>` | request edit buffer | Send the request |
+| `q` | response buffer | Back to the buffer shown before it |
 
 See `:help http-nvim` for details.
 

@@ -54,8 +54,17 @@ local function select(name)
                 .. state.selected .. "'", vim.log.levels.ERROR)
             return false
         end
-        if state.split and state.split.winid and vim.api.nvim_win_is_valid(state.split.winid) then
-            state.split:unmount()
+        local split = state.split
+        if split and split.winid and vim.api.nvim_win_is_valid(split.winid) then
+            if vim.api.nvim_win_get_buf(split.winid) ~= split.bufnr then
+                -- Its window shows another buffer now: only drop the panel's buffer
+                split.winid = nil
+            end
+            -- Fails with E444 when the panel is the last window: forget it then,
+            -- `open()` makes a new one
+            if not pcall(split.unmount, split) then
+                state.split = nil
+            end
         end
     end
     local dir = config.collection_dir .. "/" .. name

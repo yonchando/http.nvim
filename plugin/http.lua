@@ -1,7 +1,5 @@
 local http = require("http-nvim")
 
-http.map_global_keys()
-
 vim.api.nvim_create_user_command("Http", function(cmd)
     local sub = cmd.fargs[1]
     if not sub then

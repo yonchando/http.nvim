@@ -6,9 +6,11 @@ local config = require("http-nvim.config")
 local edit_ui = require("http-nvim.ui.edit")
 local env = require("http-nvim.data.env")
 local jetbrains = require("http-nvim.format.jetbrains")
+local keymap_list = require("http-nvim.ui.keymap_list")
 local keymaps = require("http-nvim.keymaps")
 local request = require("http-nvim.run.request")
 local state = require("http-nvim.state")
+local window = require("http-nvim.ui.window")
 
 local ns = config.ns
 local load_collection = collection.load_collection
@@ -33,7 +35,7 @@ local send_request = request.send_request
 --- The list that holds the item on each line
 ---@type table<integer, PostmanItem[]>
 local line_lists = {}
---- Item marked with `x` (cut) or `y` (copy), pasted by `p`
+--- Item marked with `x` (cut) or `c` (copy), pasted by `p`
 ---@type { node: PostmanItem, mode: "cut"|"copy" }|nil
 local clipboard = nil
 --- Cursor and scroll of the panel when it was last closed, restored on open
@@ -86,8 +88,15 @@ local function render()
     if not panel_buf or not vim.api.nvim_buf_is_loaded(panel_buf) then
         return
     end
+    local header = "󰘥"
+    for _, part in ipairs({ { "Help", "help" }, { "Keymap", "keymaps" } }) do
+        local key = keymaps.keys_of(part[2])[1]
+        if key then
+            header = header .. " " .. part[1] .. "<" .. key .. ">"
+        end
+    end
     local lines = {
-        "Help: g?",
+        header,
         "",
         "Collection scripts (" .. count_scripts(state.collection) .. ")",
     }
@@ -111,7 +120,7 @@ local function render()
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
     vim.bo[bufnr].modifiable = false
 
-    -- Underline the item marked with `x` or `y`
+    -- Underline the item marked with `x` or `c`
     vim.api.nvim_buf_clear_namespace(bufnr, ns, 0, -1)
     local clip = clipboard
     for line, node in pairs(state.line_nodes) do
@@ -198,7 +207,7 @@ local function cancel_clipboard()
     render()
 end
 
---- Paste the item from `x` (move it) or `y` (copy it) into the folder under the
+--- Paste the item from `x` (move it) or `c` (copy it) into the folder under the
 --- cursor, or to the top level on any other line.
 local function paste_item()
     local clip = clipboard
@@ -441,10 +450,24 @@ local function create_item()
 end
 
 --- Send the request under the cursor in the panel.
+--- Send the request under the cursor.
+---@return boolean sent False when the line is not a request
 local function make_request()
     local node = state.line_nodes[vim.api.nvim_win_get_cursor(0)[1]]
     if node and node.request then
         send_request(node.request, request.scripts_for(node), node)
+        return true
+    end
+    return false
+end
+
+--- `<CR>`: expand or collapse the folder under the cursor, or send the request.
+local function activate()
+    local node = state.line_nodes[vim.api.nvim_win_get_cursor(0)[1]]
+    if node and node.request then
+        make_request()
+    else
+        toggle()
     end
 end
 
@@ -465,8 +488,13 @@ local function open()
     if state.split then
         local winid = state.split.winid
         if winid and vim.api.nvim_win_is_valid(winid) then
-            vim.api.nvim_set_current_win(winid)
-            return
+            if vim.api.nvim_win_get_buf(winid) == state.split.bufnr then
+                vim.api.nvim_set_current_win(winid)
+                return
+            end
+            -- Its window now shows another buffer: that window is the user's,
+            -- so nui must not close it when the panel is dropped
+            state.split.winid = nil
         end
         -- Closed with `<C-w>c` only hides it: drop its buffer before making a new one
         state.split:unmount()
@@ -516,8 +544,42 @@ local function open()
         end,
     })
 
+    -- A buffer opened in the panel's window (e.g. a bufferline click while in the
+    -- panel) closes the panel: the buffer goes to the main-area window, or, with no
+    -- other window, the panel's window becomes a normal one showing it
+    local split = state.split
+    vim.api.nvim_create_autocmd("BufWinEnter", {
+        group = vim.api.nvim_create_augroup("http-nvim-panel-guard", { clear = true }),
+        callback = function(args)
+            if state.split ~= split or args.buf == split.bufnr
+                or vim.api.nvim_get_current_win() ~= winid then
+                return
+            end
+            vim.schedule(function()
+                if state.split ~= split or not vim.api.nvim_win_is_valid(winid)
+                    or not vim.api.nvim_buf_is_valid(args.buf) then
+                    return
+                end
+                local main = window.main_win()
+                if main then
+                    vim.api.nvim_win_set_buf(main, args.buf)
+                    vim.api.nvim_set_current_win(main)
+                else
+                    -- Keep the window: nui must only drop the panel's buffer
+                    split.winid = nil
+                    vim.wo[winid].winfixwidth = false
+                    vim.wo[winid].winfixheight = false
+                end
+                pcall(split.unmount, split)
+                state.split = nil
+            end)
+        end,
+    })
+
     local bufnr = state.split.bufnr
     keymaps.map("help", function() vim.cmd("help http-nvim") end, bufnr)
+    keymaps.map("keymaps", keymap_list.show, bufnr)
+    keymaps.map("activate", activate, bufnr)
     keymaps.map("toggle", toggle, bufnr)
     keymaps.map("add", create_item, bufnr)
     keymaps.map("cut", function() clip_item("cut") end, bufnr)
@@ -528,7 +590,6 @@ local function open()
     keymaps.map("move_up", function() move_sibling(-1) end, bufnr)
     keymaps.map("edit", edit, bufnr)
     keymaps.map("edit_scripts", edit_scripts_at_cursor, bufnr)
-    keymaps.map("send", make_request, bufnr)
     keymaps.map("rename", rename_item, bufnr)
     keymaps.map("delete", delete_item, bufnr)
     keymaps.map("undo", undo_delete, bufnr)
@@ -538,5 +599,6 @@ state.hooks.render = render
 
 return {
     open = open,
+    send_at_cursor = make_request,
     render = render,
 }

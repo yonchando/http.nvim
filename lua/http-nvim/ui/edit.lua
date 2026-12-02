@@ -1,6 +1,6 @@
 --- Edit buffers opened with `e`: a request in JetBrains HTTP format, the
 --- environment variables as `KEY=value` lines, or the scripts of the collection
---- or a folder (`S`) as `< {% %}` and `> {% %}` blocks.
+--- or a folder (`E`) as `< {% %}` and `> {% %}` blocks.
 local collection = require("http-nvim.data.collection")
 local config = require("http-nvim.config")
 local env = require("http-nvim.data.env")
@@ -9,6 +9,7 @@ local keymaps = require("http-nvim.keymaps")
 local lsp = require("http-nvim.lsp")
 local request = require("http-nvim.run.request")
 local state = require("http-nvim.state")
+local window = require("http-nvim.ui.window")
 
 local write_collection = collection.write_collection
 local env_line = env.env_line
@@ -17,7 +18,7 @@ local write_env = env.write_env
 local send_request = request.send_request
 local scripts_for = request.scripts_for
 
---- Scripts buffer of the collection or a folder, opened with `S`
+--- Scripts buffer of the collection or a folder, opened with `E`
 ---@type table<PostmanCollection|PostmanItem, integer>
 local script_bufs = {}
 
@@ -76,48 +77,10 @@ local function edit_bufs_under(node)
     return bufs
 end
 
---- A window of the main area, i.e. not the panel and not floating.
----@param win integer
----@return boolean
-local function is_main_win(win)
-    local panel_win = state.split and state.split.winid
-    return win ~= 0 and win ~= panel_win and vim.api.nvim_win_is_valid(win)
-        and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage()
-        and vim.api.nvim_win_get_config(win).relative == ""
-end
-
---- Move to the main area for an edit buffer, leaving the panel open: the window
---- used before the panel, else any other one, else a new one beside the panel.
+--- Move to the main area for an edit buffer, leaving the panel open (see
+--- `window.main_win`), or to a new window beside the panel if it is alone.
 local function open_edit_window()
-    local target = vim.fn.win_getid(vim.fn.winnr("#"))
-    if not is_main_win(target) then
-        target = nil
-        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-            if is_main_win(win) then
-                target = win
-                break
-            end
-        end
-    end
-    if target then
-        vim.api.nvim_set_current_win(target)
-        return
-    end
-    -- Only the panel is left, filling the screen: split it and give it back its size
-    local panel_win = vim.api.nvim_get_current_win()
-    local position = config.panel.position
-    local vertical = position == "left" or position == "right"
-    local size = config.panel.size
-    if type(size) == "string" then
-        size = math.floor((vertical and vim.o.columns or vim.o.lines) * tonumber(size:sub(1, -2)) / 100)
-    end
-    local side = (position == "left" or position == "top") and "botright " or "topleft "
-    vim.cmd(side .. (vertical and "vsplit" or "split"))
-    if vertical then
-        vim.api.nvim_win_set_width(panel_win, size)
-    else
-        vim.api.nvim_win_set_height(panel_win, size)
-    end
+    vim.api.nvim_set_current_win(window.main_win_or_split())
 end
 
 --- Delete an edit buffer without closing the windows that show it, as
@@ -139,6 +102,30 @@ local function delete_edit_buf(bufnr)
     if vim.api.nvim_buf_is_valid(bufnr) then
         vim.api.nvim_buf_delete(bufnr, { force = true })
     end
+end
+
+--- Send what a request edit buffer holds now, saved or not.
+---@param bufnr integer
+---@return boolean sent False when `bufnr` is not a request edit buffer
+local function send_buffer(bufnr)
+    local node
+    for item, buf in pairs(state.edit_bufs) do
+        if buf == bufnr then
+            node = item
+            break
+        end
+    end
+    if not node then
+        return false
+    end
+    local request, err, _, script, pre_script = jetbrains.from_lines(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false),
+        node.request)
+    if not request then
+        vim.notify("http-nvim: " .. err, vim.log.levels.ERROR)
+        return true
+    end
+    send_request(request, scripts_for(node, { prerequest = pre_script, test = script }), node)
+    return true
 end
 
 --- Fire `BufWritePre` or `BufWritePost` for an edit buffer. Its `BufWriteCmd`
@@ -419,7 +406,7 @@ end
 
 local edit
 
---- `S`: the scripts of the collection (on its line) or of the folder under the
+--- `E`: the scripts of the collection (on its line) or of the folder under the
 --- cursor. A request's own scripts are in its edit buffer, which opens instead.
 local function edit_scripts_at_cursor()
     local line = vim.api.nvim_win_get_cursor(0)[1]
@@ -477,15 +464,8 @@ edit = function()
     state.edit_bufs[node] = bufnr
     lsp.attach(bufnr)
 
-    -- Send what the buffer holds now, saved or not
     keymaps.map("send", function()
-        local request, err, _, script, pre_script = jetbrains.from_lines(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false),
-            node.request)
-        if not request then
-            vim.notify("http-nvim: " .. err, vim.log.levels.ERROR)
-            return
-        end
-        send_request(request, scripts_for(node, { prerequest = pre_script, test = script }), node)
+        send_buffer(bufnr)
     end, bufnr)
 
     vim.api.nvim_create_autocmd("BufWriteCmd", {
@@ -560,6 +540,7 @@ end
 state.hooks.close_bufs = close_edit_bufs
 
 return {
+    send_buffer = send_buffer,
     close_edit_bufs = close_edit_bufs,
     delete_edit_buf = delete_edit_buf,
     edit = edit,

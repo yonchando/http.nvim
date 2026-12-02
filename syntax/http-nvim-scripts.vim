@@ -1,4 +1,4 @@
-" Scripts buffers of the collection or a folder (`S` in the panel): a
+" Scripts buffers of the collection or a folder (`E` in the panel): a
 " `< {% %}` and a `> {% %}` block of JavaScript, and `#` comments. The http
 " tree-sitter grammar only reads a `> {% %}` block after a request, so this
 " highlights both blocks instead.

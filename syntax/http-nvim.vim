@@ -5,10 +5,13 @@ endif
 syn sync fromstart
 syn spell notoplevel
 
-" Header lines:  "Help: g?", later e.g. "Env: dev", "File: api.http"
+" Header lines:  "Env: dev", "File: api.http"
 syn match httpNvimHeader     /^[A-Z][a-z][^:]*:/
-syn match httpNvimHelpHeader /^Help:/ nextgroup=httpNvimHelpTag skipwhite
-syn match httpNvimHelpTag    /\S\+/ contained
+" First line:  "󰘥 Help<g?> Keymap<?>"
+syn match httpNvimHelpLine   /\%1l.*/ contains=httpNvimHelpIcon,httpNvimHelpHeader,httpNvimHelpTag
+syn match httpNvimHelpIcon   /^\S\+/ contained
+syn match httpNvimHelpHeader /\%(Help\|Keymap\)\ze</ contained
+syn match httpNvimHelpTag    /<[^>]\+>/ contained
 
 " Sections:  "Environment variables (2)", "Collection (3)" ... until blank line
 syn region httpNvimSection start=/^\%(.*(\d\+)$\)\@=/ end=/^$/ contains=httpNvimHeading,httpNvimDisabled,httpNvimEntry,httpNvimFold,httpNvimItemCount,httpNvimMethod
@@ -33,6 +36,7 @@ syn match httpNvimItem      /.\{-}\ze\%( ƒ\)\=$/ contained nextgroup=httpNvimSc
 syn match httpNvimScriptMark / ƒ$/ contained
 
 hi def link httpNvimHelpHeader httpNvimHeader
+hi def link httpNvimHelpIcon   httpNvimHelpHeader
 hi def link httpNvimHeader     Label
 hi def link httpNvimHelpTag    Tag
 hi def link httpNvimHeading    PreProc
