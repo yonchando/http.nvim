@@ -1,7 +1,6 @@
 --- The selected collection's cookie jar (`state.cookie_path`), which curl reads and
 --- writes on each request: showing, clearing, deleting and editing its cookies.
 local Popup = require("nui.popup")
-local keymaps = require("http-nvim.keymaps")
 local state = require("http-nvim.state")
 
 --- A cookie line of curl's jar (Netscape format).
@@ -103,7 +102,9 @@ local function show()
     popup:mount()
     vim.api.nvim_buf_set_lines(popup.bufnr, 0, -1, false, lines)
     vim.bo[popup.bufnr].modifiable = false
-    keymaps.map("close", function() popup:unmount() end, popup.bufnr)
+    popup:map("n", { "q", "<Esc>" }, function()
+        popup:unmount()
+    end, { noremap = true, nowait = true, desc = "http-nvim: Close" })
     popup:on("BufLeave", function() popup:unmount() end, { once = true })
 end
 

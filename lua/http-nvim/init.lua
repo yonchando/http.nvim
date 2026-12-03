@@ -15,13 +15,13 @@ M.open = panel.open
 
 --- Ask which collection to use, then open it in the panel.
 M.pick = function()
-    collections.pick(panel.open)
+	collections.pick(panel.open)
 end
 
 --- Create a collection folder in `collection_dir`.
 ---@param name string
 M.create = function(name)
-    collections.create(name)
+	collections.create(name)
 end
 
 --- Show the last request and its response again, without sending it.
@@ -39,7 +39,7 @@ M.clear_cookies = cookies.clear
 --- Remove the cookies named `name` from the selected collection's jar.
 ---@param name string
 M.delete_cookie = function(name)
-    cookies.delete(name)
+	cookies.delete(name)
 end
 
 --- Open the selected collection's cookie jar file.
@@ -48,14 +48,14 @@ M.edit_cookies = cookies.edit
 --- Send the request: the request edit buffer as it is now (saved or not), or the
 --- request under the cursor in the panel.
 M.send = function()
-    local bufnr = vim.api.nvim_get_current_buf()
-    if edit.send_buffer(bufnr) then
-        return
-    end
-    if state.split and bufnr == state.split.bufnr and panel.send_at_cursor() then
-        return
-    end
-    vim.notify("http-nvim: no request here to send")
+	local bufnr = vim.api.nvim_get_current_buf()
+	if edit.send_buffer(bufnr) then
+		return
+	end
+	if state.split and bufnr == state.split.bufnr and panel.send_at_cursor() then
+		return
+	end
+	vim.notify("http-nvim: no request here to send")
 end
 
 ---@class HttpNvimOptions
@@ -67,33 +67,36 @@ end
 --- Configure the plugin. `collection_dir` may use `~` and environment variables.
 ---@param opts HttpNvimOptions|nil
 M.setup = function(opts)
-    opts = opts or {}
-    vim.validate("collection_dir", opts.collection_dir, "string", true)
-    vim.validate("lsp", opts.lsp, { "table", "boolean" }, true)
-    vim.validate("format_on_save", opts.format_on_save, "boolean", true)
-    vim.validate("panel", opts.panel, "table", true)
-    if opts.panel then
-        vim.validate("panel.position", opts.panel.position, function(v)
-            return v == nil or vim.list_contains({ "left", "right", "top", "bottom" }, v)
-        end, "one of left, right, top, bottom")
-        vim.validate("panel.size", opts.panel.size, function(v)
-            return v == nil or (type(v) == "number" and v > 0) or (type(v) == "string" and v:match("^%d+%%$") ~= nil)
-        end, "a positive number of columns/lines or a percentage like \"30%\"")
-        config.panel = vim.tbl_extend("force", config.panel, opts.panel)
-    end
-    if opts.collection_dir then
-        config.collection_dir = (vim.fn.fnamemodify(vim.fn.expand(opts.collection_dir), ":p"):gsub("/$", ""))
-    end
-    if opts.lsp ~= nil then
-        config.lsp = opts.lsp and { autotrigger = type(opts.lsp) == "table" and opts.lsp.autotrigger == true } or false
-    end
-    if opts.format_on_save ~= nil then
-        config.format_on_save = opts.format_on_save
-    end
-    if opts.keymaps ~= nil then
-        vim.notify("http-nvim: the keymaps option was removed; map require('http-nvim') functions"
-            .. " with vim.keymap.set, see :h http-nvim-keymaps", vim.log.levels.WARN)
-    end
+	opts = opts or {}
+	vim.validate("collection_dir", opts.collection_dir, "string", true)
+	vim.validate("lsp", opts.lsp, { "table", "boolean" }, true)
+	vim.validate("format_on_save", opts.format_on_save, "boolean", true)
+	vim.validate("panel", opts.panel, "table", true)
+	if opts.panel then
+		vim.validate("panel.position", opts.panel.position, function(v)
+			return v == nil or vim.list_contains({ "left", "right", "top", "bottom" }, v)
+		end, "one of left, right, top, bottom")
+		vim.validate("panel.size", opts.panel.size, function(v)
+			return v == nil or (type(v) == "number" and v > 0) or (type(v) == "string" and v:match("^%d+%%$") ~= nil)
+		end, 'a positive number of columns/lines or a percentage like "30%"')
+		config.panel = vim.tbl_extend("force", config.panel, opts.panel)
+	end
+	if opts.collection_dir then
+		config.collection_dir = (vim.fn.fnamemodify(vim.fn.expand(opts.collection_dir), ":p"):gsub("/$", ""))
+	end
+	if opts.lsp ~= nil then
+		config.lsp = opts.lsp and { autotrigger = type(opts.lsp) == "table" and opts.lsp.autotrigger == true } or false
+	end
+	if opts.format_on_save ~= nil then
+		config.format_on_save = opts.format_on_save
+	end
+	if opts.keymaps ~= nil then
+		vim.notify(
+			"http-nvim: the keymaps option was removed; map require('http-nvim') functions"
+				.. " with vim.keymap.set, see :h http-nvim-keymaps",
+			vim.log.levels.WARN
+		)
+	end
 end
 
 return M

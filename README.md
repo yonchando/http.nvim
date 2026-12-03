@@ -185,6 +185,7 @@ The keys inside the plugin's buffers are fixed:
 | `<Esc>` | panel | Cancel a cut or copy |
 | `]m` / `[m` | panel | Move among its siblings |
 | `u` | panel | Undo the last delete |
+| `q` | panel | Close the panel |
 | `<CR>` | request edit buffer | Send the request |
 | `q` | response buffer | Back to the buffer shown before it |
 

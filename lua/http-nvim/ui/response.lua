@@ -3,12 +3,11 @@
 --- headers (with the body as sent), the response headers, then the body, which
 --- is highlighted as JSON or HTML by that language's tree-sitter parser.
 local config = require("http-nvim.config")
-local keymaps = require("http-nvim.keymaps")
 local state = require("http-nvim.state")
 local window = require("http-nvim.ui.window")
 
 local ns = config.ns
-local name = "http-nvim-response://"
+local name = "http-nvim-response://Response"
 
 for group, link in pairs({
     -- Also used by the panel's syntax file
@@ -64,7 +63,7 @@ local function get_buf()
     vim.bo[bufnr].swapfile = false
     vim.bo[bufnr].modifiable = false
     vim.bo[bufnr].filetype = "http-nvim-response"
-    keymaps.map("close", close, bufnr)
+    vim.keymap.set("n", "q", close, { buffer = bufnr, desc = "http-nvim: Close, go back to the previous buffer" })
     return bufnr
 end
 

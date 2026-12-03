@@ -200,8 +200,8 @@ Keys in the panel (opening another buffer in the panel's window, e.g. from
 a buffer line, closes the panel and shows that buffer in the main window):
 
 g?                  Open this help.
-?                   Show the keys in a floating window, by buffer, and
-                    the functions to map yourself. q, <Esc> or ? close
+?                   Show the keys in a floating window, tagged by buffer,
+                    and the functions to map yourself. q, <Esc> or ? close
                     it.
 <CR>                On a folder, expand or collapse it. On a request,
                     send it, as send() does.
@@ -237,6 +237,8 @@ p                   Paste into the folder under the cursor, or at the top
 [m                  Move the request or folder up among its siblings.
 u                   Undo the last delete. With 'undofile' set, this
                     works after restarting Neovim.
+q                   Close the panel (not when it is the last window).
+
 Keys in the response buffer:
 
 q                   Go back to the buffer shown before it.

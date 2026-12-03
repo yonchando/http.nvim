@@ -8,7 +8,7 @@
 ---@field collection_path string|nil `collection.json` of the selected collection
 ---@field env_path string|nil `env.json` of the selected collection
 ---@field cookie_path string|nil `cookie` of the selected collection: curl's cookie jar
----@field split NuiSplit|nil
+---@field split NuiSplit
 ---@field collection PostmanCollection|nil The loaded collection, written back to `collection_path` on save
 ---@field items PostmanItem[]|nil Top-level items of the loaded collection
 ---@field env EnvVar[] Environment variables loaded from `env_path`, in file order
@@ -23,24 +23,23 @@
 ---@field line_scripts table<integer, boolean> The line of the collection's scripts
 ---@field hooks StateHooks UI callbacks, registered by the UI modules when they load, so lower layers never require them
 local state = {
-    selected = nil,
-    collection_path = nil,
-    env_path = nil,
-    cookie_path = nil,
-    split = nil,
-    collection = nil,
-    items = nil,
-    env = {},
-    env_file = {},
-    env_buf = nil,
-    line_env = {},
-    expanded = {},
-    line_nodes = {},
-    line_paths = {},
-    edit_bufs = {},
-    line_scripts = {},
-    deleted = {},
-    hooks = {},
+	selected = nil,
+	collection_path = nil,
+	env_path = nil,
+	cookie_path = nil,
+	collection = nil,
+	items = nil,
+	env = {},
+	env_file = {},
+	env_buf = nil,
+	line_env = {},
+	expanded = {},
+	line_nodes = {},
+	line_paths = {},
+	edit_bufs = {},
+	line_scripts = {},
+	deleted = {},
+	hooks = {},
 }
 
 return state

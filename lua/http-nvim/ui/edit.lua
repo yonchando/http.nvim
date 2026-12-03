@@ -5,7 +5,6 @@ local collection = require("http-nvim.data.collection")
 local config = require("http-nvim.config")
 local env = require("http-nvim.data.env")
 local jetbrains = require("http-nvim.format.jetbrains")
-local keymaps = require("http-nvim.keymaps")
 local lsp = require("http-nvim.lsp")
 local request = require("http-nvim.run.request")
 local state = require("http-nvim.state")
@@ -464,9 +463,9 @@ edit = function()
     state.edit_bufs[node] = bufnr
     lsp.attach(bufnr)
 
-    keymaps.map("send", function()
+    vim.keymap.set("n", "<CR>", function()
         send_buffer(bufnr)
-    end, bufnr)
+    end, { buffer = bufnr, desc = "http-nvim: Send the request" })
 
     vim.api.nvim_create_autocmd("BufWriteCmd", {
         buffer = bufnr,
