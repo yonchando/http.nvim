@@ -95,6 +95,23 @@ local function curl_args(request)
     return args, method, url, sent_body
 end
 
+--- The request for a script's `request` value: as sent, `{{key}}` filled in.
+---@param request PostmanRequest|string
+---@return HandlerRequest
+local function handler_request(request)
+    local _, method, url, body = curl_args(request)
+    local headers = vim.empty_dict()
+    if type(request) == "table" then
+        for _, header in ipairs(request.header or {}) do
+            if not header.disabled then
+                headers[expand_env(header.key)] = expand_env(header.value or "")
+            end
+        end
+    end
+    local ok, decoded = pcall(vim.json.decode, body or "", { luanil = { object = true, array = true } })
+    return { method = method, url = url, headers = headers, body = (ok and decoded ~= nil) and decoded or body }
+end
+
 --- Warn when the request says its body is JSON (`Content-Type: application/json`
 --- or `...+json`) but the body as sent does not parse: servers then read no body.
 ---@param args string[] From `curl_args`
@@ -272,7 +289,7 @@ end
 local function send_request(request, scripts, node)
     local sent = request
     if scripts and #scripts.prerequest > 0 then
-        sent = with_headers(request, handler.run(scripts.prerequest, nil))
+        sent = with_headers(request, handler.run(scripts.prerequest, nil, handler_request(request)))
     end
     local args, method, url, body = curl_args(sent)
     check_json_body(args, body)
@@ -322,7 +339,7 @@ local function send_request(request, scripts, node)
                 cookies = handler.parse_cookies(headers),
                 body = decoded ~= nil and decoded or text,
                 text = text,
-            })
+            }, handler_request(sent))
         end
     end))
 end

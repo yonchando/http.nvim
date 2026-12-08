@@ -195,6 +195,9 @@ run_last()          Send the last request again, as it is now: from its
 Keys in the request edit buffer:
 
 <CR>                Send the request, as send() does.
+?                   Show the script API (|http-nvim-response-handler|)
+                    and the dynamic variables (|http-nvim-dynamic|) in a
+                    floating window. Scripts buffers (E) have it too.
 
 Keys in the panel (opening another buffer in the panel's window, e.g. from
 a buffer line, closes the panel and shows that buffer in the main window):
@@ -301,6 +304,15 @@ vim-fugitive. Override any of them with |:highlight|. Its first line,
   httpNvimMethod       Request method, e.g. `GET`       links to Keyword
   httpNvimRequest      Request name                    not linked
   httpNvimScriptMark   `ƒ` after an item with scripts    links to Special
+  httpNvimUrl          Request URL, after its name     links to |hl-Comment|
+
+The query of a URL (`?key=value&...`) is highlighted on the request line of
+a request edit buffer:
+
+  httpNvimQueryDelimiter  `?`, `&` and `=`             links to Delimiter
+  httpNvimQueryKey        Param name                   links to Identifier
+  httpNvimQueryValue      Param value                  links to String
+  httpNvimVariable        `{{key}}` in an edit buffer    links to Special
   httpNvimCut          Item cut with |x|                underlined
   httpNvimCopy         Item copied with `c`             links to httpNvimCut
 
@@ -444,6 +456,22 @@ name (the name is matched ignoring case), or else adds the header. The
 value is the same as for `set`, and `{{key}}` in it is replaced as in the
 request. The header only goes with this send: the saved request is left as
 it is. In a response handler, the call is reported and ignored.
+
+`console.log(value, ...)` shows its values with |vim.notify()|, joined with
+a space (objects and lists as JSON), in both kinds of script and in order
+with the `set` calls, so it sees what an earlier `set` did through
+`client.global.get`. Two more values help there: `request` is the request
+as sent, an object with `method`, `url`, `headers` and `body` (`{{key}}`
+replaced, the body decoded when it is JSON), in both kinds of script, and
+`response` is the whole response (`status`, `headers`, `cookies`, `body`),
+in a response handler only: >http
+    > {%
+      console.log(request.method, request.url, response.status)
+      console.log(response.body.data)
+    %}
+<
+`// ...` and `/* ... */` comments are skipped, so a commented-out call
+doesn't run.
 
 The collection and each folder can also have both kinds of script, run
 around every request inside them, like Postman's collection and folder

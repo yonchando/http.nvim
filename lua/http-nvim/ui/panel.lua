@@ -112,17 +112,26 @@ local function render()
 	vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
 	vim.bo[bufnr].modifiable = false
 
-	-- Underline the item marked with `x` or `c`
 	vim.api.nvim_buf_clear_namespace(bufnr, ns, 0, -1)
 	local clip = clipboard
 	for line, node in pairs(state.line_nodes) do
+		-- Underline the item marked with `x` or `c`
 		if clip and node == clip.node then
 			local text = lines[line]
 			vim.api.nvim_buf_set_extmark(bufnr, ns, line - 1, #text:match("^%s*"), {
 				end_col = #text,
 				hl_group = clip.mode == "cut" and "httpNvimCut" or "httpNvimCopy",
 			})
-			break
+		end
+		-- The request's URL after its name, as virtual text so the line stays the same
+		if node.request then
+			local url = jetbrains.url_of(node.request)
+			if url ~= "" then
+				vim.api.nvim_buf_set_extmark(bufnr, ns, line - 1, 0, {
+					virt_text = { { "  " .. url, "httpNvimUrl" } },
+					virt_text_pos = "eol",
+				})
+			end
 		end
 	end
 end

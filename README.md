@@ -2,7 +2,7 @@
 
 Keep your API requests in Postman collections and browse, edit and send them without leaving Neovim.
 
-- Browse a collection's folders and requests in a side panel
+- Browse a collection's folders and requests in a side panel, each request with its URL
 - Edit a request as a `.http` file (JetBrains HTTP Client format) and save it back to the collection
 - Keep environment variables per collection and use them in requests as `{{key}}`
 - Send a request with curl and see it in a response buffer in the main window: method and URL, request headers with the body as sent, response headers, then the body, highlighted as JSON or HTML (and a warning when a JSON body you send doesn't parse)
@@ -127,6 +127,15 @@ POST {{url}}/orders
 Idempotency-Key: {{order_id}}
 ```
 
+`console.log(value, ...)` shows values with `vim.notify`, in either kind of script (objects as JSON). `request` is the request as sent (`method`, `url`, `headers`, `body`, with `{{key}}` replaced), and in a response handler `response` is the whole response (`status`, `headers`, `cookies`, `body`):
+
+```http
+> {%
+  console.log(request.url, response.status)
+  console.log(response.body.data)
+%}
+```
+
 Dynamic variables make a new value each time, in a script (`$random.email`) or anywhere in a request (`{{$random.email}}`). They follow the JetBrains names and are built in, with nothing to install: `$uuid`, `$timestamp`, `$isoTimestamp`, `$randomInt`, `$random.uuid`, `$random.integer(from, to)`, `$random.float(from, to)`, `$random.alphabetic(length)`, `$random.alphanumeric(length)`, `$random.hexadecimal(length)` and `$random.email`. See `:h http-nvim-dynamic`.
 
 The collection and each folder can have both kinds of script too, run around every request inside them, like Postman's collection and folder scripts. Press `E` on a folder in the panel, or on the "Collection scripts" line, to edit them. When sending, the pre-request scripts run from the collection's, then each folder's, down to the request's own, and after the response the handlers run in the same order. See `:h http-nvim-scripts`.
@@ -187,6 +196,7 @@ The keys inside the plugin's buffers are fixed:
 | `u` | panel | Undo the last delete |
 | `q` | panel | Close the panel |
 | `<CR>` | request edit buffer | Send the request |
+| `?` | request edit and scripts buffers | Show the script API and dynamic variables |
 | `q` | response buffer | Back to the buffer shown before it |
 
 See `:help http-nvim` for details.

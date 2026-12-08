@@ -51,6 +51,7 @@ hi def link httpNvimItem       Directory
 hi def link httpNvimFold       Special
 hi def link httpNvimMethod     Keyword
 hi def link httpNvimScriptMark Special
+hi def link httpNvimUrl        Comment
 hi def httpNvimCut gui=underline cterm=underline
 hi def link httpNvimCopy httpNvimCut
 

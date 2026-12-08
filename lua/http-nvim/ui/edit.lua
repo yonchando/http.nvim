@@ -5,6 +5,7 @@ local collection = require("http-nvim.data.collection")
 local config = require("http-nvim.config")
 local env = require("http-nvim.data.env")
 local jetbrains = require("http-nvim.format.jetbrains")
+local keymap_help = require("http-nvim.ui.keymap_help")
 local lsp = require("http-nvim.lsp")
 local request = require("http-nvim.run.request")
 local state = require("http-nvim.state")
@@ -378,6 +379,9 @@ local function edit_scripts(owner, path)
     script_bufs[owner] = bufnr
     lsp.attach(bufnr)
 
+    vim.keymap.set("n", "?", keymap_help.show_script_api,
+        { buffer = bufnr, desc = "http-nvim: Show the script API" })
+
     vim.api.nvim_create_autocmd("BufWriteCmd", {
         buffer = bufnr,
         callback = function()
@@ -462,10 +466,13 @@ edit = function()
     vim.api.nvim_set_current_buf(bufnr)
     state.edit_bufs[node] = bufnr
     lsp.attach(bufnr)
+    require("http-nvim.ui.query").attach(bufnr)
 
     vim.keymap.set("n", "<CR>", function()
         send_buffer(bufnr)
     end, { buffer = bufnr, desc = "http-nvim: Send the request" })
+    vim.keymap.set("n", "?", keymap_help.show_script_api,
+        { buffer = bufnr, desc = "http-nvim: Show the script API" })
 
     vim.api.nvim_create_autocmd("BufWriteCmd", {
         buffer = bufnr,

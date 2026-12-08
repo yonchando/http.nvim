@@ -23,6 +23,14 @@
 --- In both kinds of script, `client.global.get("key")` reads a variable, and
 --- the dynamic variables of `dynamic.lua` (`$uuid`, `$random.email`, ...) make
 --- a value. Each variable is set in the environment and saved.
+---
+--- `console.log(value, ...)` shows its values with `vim.notify`, joined with a
+--- space (objects as JSON), in order with the `set` calls. `request` is the
+--- request as sent (`method`, `url`, `headers`, `body`, `{{key}}` filled in),
+--- in both kinds of script, and `response` the whole response:
+---
+---   console.log(request.url, response.status)
+---   console.log(response.body.data)
 
 ---@class HandlerResponse
 ---@field status integer|nil
@@ -31,9 +39,17 @@
 ---@field body any Decoded JSON, or the text when it is not JSON
 ---@field text string
 
+--- The request as sent, `{{key}}` filled in.
+---@class HandlerRequest
+---@field method string
+---@field url string
+---@field headers table<string, string> Enabled headers, keyed by name
+---@field body any Decoded JSON, the text when it is not JSON, or nil
+
 --- What a value is read from.
 ---@class HandlerContext
 ---@field response HandlerResponse|nil nil in a pre-request script
+---@field request HandlerRequest|nil
 ---@field pending table<string, { value: any, secret: boolean }> Variables set by the scripts so far, not saved yet
 
 local dynamic = require("http-nvim.run.dynamic")
@@ -42,6 +58,8 @@ local dynamic = require("http-nvim.run.dynamic")
 local setter = "client.global"
 -- The object whose `set(name, value)` sets a header of the request, before it is sent
 local header_setter = "request.headers"
+-- The object whose `log(...)` shows values with `vim.notify`
+local logger = "console"
 
 local escapes = { n = "\n", t = "\t", r = "\r" }
 
@@ -101,12 +119,39 @@ local function split_top(s, i, separator)
     return parts, i + 1
 end
 
---- Every `client.global.set("key", expression)`, `client.global.secret(...)` and
---- `request.headers.set("Name", expression)` call in the script, in order.
+--- The script without its `// ...` and `/* ... */` comments (kept inside strings).
+---@param text string
+---@return string
+local function strip_comments(text)
+    local out, i = {}, 1
+    while i <= #text do
+        local c = text:sub(i, i)
+        local two = text:sub(i, i + 1)
+        if c == '"' or c == "'" or c == "`" then
+            local _, next = read_string(text, i)
+            table.insert(out, text:sub(i, next - 1))
+            i = next
+        elseif two == "//" then
+            i = (text:find("\n", i, true) or #text + 1)
+        elseif two == "/*" then
+            local close = text:find("*/", i + 2, true)
+            -- A space, so the code on each side stays apart
+            table.insert(out, " ")
+            i = close and close + 2 or #text + 1
+        else
+            table.insert(out, c)
+            i = i + 1
+        end
+    end
+    return table.concat(out)
+end
+
+--- Every `client.global.set("key", expression)`, `client.global.secret(...)`,
+--- `request.headers.set("Name", expression)` and `console.log(...)` call in the script, in order.
 ---@param script string[]
----@return { key: string, expr: string, secret: boolean, header: boolean }[] calls, string[] errors
+---@return { key: string|nil, expr: string|nil, secret: boolean|nil, header: boolean|nil, log: string[]|nil }[] calls, string[] errors
 local function parse_set_calls(script)
-    local text = table.concat(script, "\n")
+    local text = strip_comments(table.concat(script, "\n"))
     local calls, errors = {}, {}
     local pos = 1
     while true do
@@ -115,7 +160,13 @@ local function parse_set_calls(script)
             break
         end
         local header = owner == header_setter and method == "set"
-        if not (header or owner == setter and (method == "set" or method == "secret")) then
+        if owner == logger and method == "log" then
+            local args, next = split_top(text, finish + 1, ",")
+            pos = next
+            table.insert(calls, { log = vim.tbl_filter(function(arg)
+                return arg ~= ""
+            end, args) })
+        elseif not (header or owner == setter and (method == "set" or method == "secret")) then
             -- Not a setter: look inside its arguments too
             pos = finish + 1
         else
@@ -224,8 +275,25 @@ local function eval_term(term, ctx)
         end
         return var.value, nil
     end
-    if term:match("^response[%.%(]") and not response then
-        return nil, "no response yet in a pre-request script"
+    local chain = term:match("^request(.*)$")
+    if chain and (chain == "" or chain:match("^[%.%[]")) then
+        if not ctx.request then
+            return nil, "no request"
+        end
+        return access(ctx.request, chain)
+    end
+    if term:match("^response[%.%(]") or term == "response" then
+        if not response then
+            return nil, "no response yet in a pre-request script"
+        end
+    end
+    if term == "response" then
+        -- Empty tables would show as `[]`
+        local function object(t)
+            return next(t) and t or vim.empty_dict()
+        end
+        return { status = response.status, headers = object(response.headers), cookies = object(response.cookies),
+            body = response.body }, nil
     end
     if term == "response.status" then
         return response.status, nil
@@ -239,7 +307,7 @@ local function eval_term(term, ctx)
         end
         return value, nil
     end
-    local chain = term:match("^response%.body(.*)$")
+    chain = term:match("^response%.body(.*)$")
     if chain then
         return access(response.body, chain)
     end
@@ -318,16 +386,33 @@ end
 --- headers set with `request.headers.set` come back, in order, for the caller to send.
 ---@param scripts string[][]
 ---@param response HandlerResponse|nil
+---@param request HandlerRequest|nil For `request` and `request.*` values
 ---@return { key: string, value: string }[] headers
-local function run(scripts, response)
+local function run(scripts, response, request)
     ---@type HandlerContext
-    local ctx = { response = response, pending = {} }
+    local ctx = { response = response, request = request, pending = {} }
     local order, errors, headers = {}, {}, {}
     for _, script in ipairs(scripts) do
         local calls, parse_errors = parse_set_calls(script)
         vim.list_extend(errors, parse_errors)
         for _, call in ipairs(calls) do
             local value, err
+            if call.log then
+                local texts = {}
+                for _, arg in ipairs(call.log) do
+                    local v, log_err = eval(arg, ctx)
+                    if v == nil then
+                        table.insert(errors, "console.log(" .. arg .. "): " .. log_err)
+                        texts = nil
+                        break
+                    end
+                    table.insert(texts, type(v) == "table" and vim.json.encode(v) or tostring(v))
+                end
+                if texts then
+                    vim.notify("http-nvim: " .. table.concat(texts, " "))
+                end
+                goto continue
+            end
             if call.header and response then
                 err = "request.headers.set only works in a pre-request script"
             else
@@ -344,6 +429,7 @@ local function run(scripts, response)
                 end
                 ctx.pending[call.key] = { value = value, secret = call.secret or (previous and previous.secret) or false }
             end
+            ::continue::
         end
     end
     if #order > 0 then
