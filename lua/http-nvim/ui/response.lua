@@ -64,6 +64,10 @@ local function get_buf()
     vim.bo[bufnr].modifiable = false
     vim.bo[bufnr].filetype = "http-nvim-response"
     vim.keymap.set("n", "q", close, { buffer = bufnr, desc = "http-nvim: Close, go back to the previous buffer" })
+    vim.keymap.set("n", "<C-c>", function()
+        -- Required here: run/request.lua reaches this module through a hook
+        require("http-nvim.run.request").cancel_last()
+    end, { buffer = bufnr, desc = "http-nvim: Cancel the running request" })
     return bufnr
 end
 
@@ -73,6 +77,8 @@ end
 local function status_group(view)
     if view.status == "Sending..." then
         return "httpNvimResponsePending"
+    elseif view.outcome then
+        return "httpNvimResponseWarn"
     elseif not view.code or view.code >= 500 then
         return "httpNvimResponseError"
     elseif view.code >= 300 then

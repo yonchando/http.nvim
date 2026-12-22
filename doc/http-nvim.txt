@@ -112,6 +112,19 @@ format_on_save      Format the JSON body of a request when its edit
         format_on_save = false,
     })
 <
+timeout             Stop a request still running after this many
+                    milliseconds: the response buffer then shows
+                    "Timed out after" and the response handlers don't
+                    run. `false` (the default) waits as long as curl
+                    does; |cancel_last()| stops a request by hand. On
+                    Neovim 0.13+ the request runs in a |vim.async| task,
+                    closed on cancel or timeout; before that, curl's
+                    process is killed. >lua
+
+    require("http-nvim").setup({
+        timeout = 30000,
+    })
+<
 panel               Where the panel opens and how big it is. `position`
                     is `"left"`, `"right"`, `"top"` or `"bottom"`;
                     `size` is its width (or height, at the top or
@@ -191,6 +204,10 @@ preview_last()      Show the last request and its response again,
                     without sending it.
 run_last()          Send the last request again, as it is now: from its
                     edit buffer if open (saved or not), else as saved.
+cancel_last()       Stop the last request while it waits for its
+                    response (curl is stopped). See also the `timeout`
+                    option (|http-nvim-config|). The status shows
+                    "Cancelled" and the response handlers don't run.
 
 Keys in the request edit buffer:
 
@@ -245,6 +262,7 @@ q                   Close the panel (not when it is the last window).
 Keys in the response buffer:
 
 q                   Go back to the buffer shown before it.
+<C-c>               Cancel the running request, as cancel_last() does.
 
                                                    *http-nvim-response*
 Response buffer ~

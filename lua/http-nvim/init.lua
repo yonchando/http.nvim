@@ -30,6 +30,9 @@ M.preview_last = request.preview_last
 --- Send the last request again, with the current environment values.
 M.run_last = request.run_last
 
+--- Stop the last request while it waits for its response.
+M.cancel_last = request.cancel_last
+
 --- Show the selected collection's cookies in a floating window, values masked.
 M.show_cookies = cookies.show
 
@@ -62,6 +65,7 @@ end
 ---@field collection_dir string|nil Folder holding one folder per collection; defaults to `stdpath("data")/http-nvim/collections`
 ---@field lsp { autotrigger: boolean|nil }|false|nil Completion in request edit buffers; `autotrigger` opens Neovim's own menu while typing, `false` turns it off
 ---@field format_on_save boolean|nil Format the JSON body when a request edit buffer is saved; defaults to true
+---@field timeout integer|false|nil Stop a request still running after this many ms; `false` (the default) for no timeout
 ---@field panel { position: "left"|"right"|"top"|"bottom"|nil, size: integer|string|nil }|nil Where the panel opens and its size; defaults to `{ position = "right", size = 65 }`
 
 --- Configure the plugin. `collection_dir` may use `~` and environment variables.
@@ -72,6 +76,9 @@ M.setup = function(opts)
 	vim.validate("lsp", opts.lsp, { "table", "boolean" }, true)
 	vim.validate("format_on_save", opts.format_on_save, "boolean", true)
 	vim.validate("panel", opts.panel, "table", true)
+	vim.validate("timeout", opts.timeout, function(v)
+		return v == nil or v == false or (type(v) == "number" and v > 0)
+	end, "a number of ms above 0, or false")
 	if opts.panel then
 		vim.validate("panel.position", opts.panel.position, function(v)
 			return v == nil or vim.list_contains({ "left", "right", "top", "bottom" }, v)
@@ -89,6 +96,9 @@ M.setup = function(opts)
 	end
 	if opts.format_on_save ~= nil then
 		config.format_on_save = opts.format_on_save
+	end
+	if opts.timeout ~= nil then
+		config.timeout = opts.timeout or nil
 	end
 	if opts.keymaps ~= nil then
 		vim.notify(

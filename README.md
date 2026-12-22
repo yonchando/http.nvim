@@ -64,6 +64,9 @@ require("http-nvim").setup({
     lsp = { autotrigger = false },
     -- Format the JSON body (one key per line, by 'shiftwidth') when an edit buffer is saved
     format_on_save = true,
+    -- Stop a request still running after this many ms ("Timed out"), or false for none.
+    -- On Neovim 0.13+ requests run in a vim.async task, closed on cancel or timeout.
+    timeout = false,
     -- Where the panel opens ("left", "right", "top" or "bottom") and its width
     -- (or height): a number of columns, or a percentage like "30%"
     panel = { position = "right", size = 65 },
@@ -176,6 +179,7 @@ vim.keymap.set("n", "<leader>hre", http.run_last, { desc = "http-nvim: send the 
 | `send()` | Send the request: the edit buffer as it is now, or the request under the cursor in the panel |
 | `preview_last()` | Show the last response again |
 | `run_last()` | Send the last request again |
+| `cancel_last()` | Cancel the running request (its response handlers don't run) |
 
 The keys inside the plugin's buffers are fixed:
 
@@ -198,6 +202,7 @@ The keys inside the plugin's buffers are fixed:
 | `<CR>` | request edit buffer | Send the request |
 | `?` | request edit and scripts buffers | Show the script API and dynamic variables |
 | `q` | response buffer | Back to the buffer shown before it |
+| `<C-c>` | response buffer | Cancel the running request |
 
 See `:help http-nvim` for details.
 
