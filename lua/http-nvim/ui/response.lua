@@ -1,8 +1,10 @@
 --- The response buffer: one buffer, reused for every request sent, shown in the
 --- main-area window like an edit buffer. It shows the method and URL, the request
 --- headers (with the body as sent), the response headers, then the body, which
---- is highlighted as JSON or HTML by that language's tree-sitter parser.
+--- is highlighted as JSON or HTML by that language's tree-sitter parser. For a
+--- WebSocket request, the messages sent and received take the body's place.
 local config = require("http-nvim.config")
+local json = require("http-nvim.format.json")
 local state = require("http-nvim.state")
 local window = require("http-nvim.ui.window")
 
@@ -19,6 +21,8 @@ for group, link in pairs({
     httpNvimResponseWarn = "DiagnosticWarn",
     httpNvimResponseError = "DiagnosticError",
     httpNvimResponsePending = "Comment",
+    httpNvimWsSent = "DiagnosticInfo",
+    httpNvimWsReceived = "DiagnosticOk",
 }) do
     vim.api.nvim_set_hl(0, group, { link = link, default = true })
 end
@@ -67,7 +71,10 @@ local function get_buf()
     vim.keymap.set("n", "<C-c>", function()
         -- Required here: run/request.lua reaches this module through a hook
         require("http-nvim.run.request").cancel_last()
-    end, { buffer = bufnr, desc = "http-nvim: Cancel the running request" })
+    end, { buffer = bufnr, desc = "http-nvim: Cancel the running request, close the WebSocket" })
+    vim.keymap.set("n", "i", function()
+        require("http-nvim.ui.ws_compose").open()
+    end, { buffer = bufnr, desc = "http-nvim: Write a WebSocket message" })
     return bufnr
 end
 
@@ -75,6 +82,13 @@ end
 ---@param view ResponseView
 ---@return string
 local function status_group(view)
+    if view.websocket then
+        return ({
+            connecting = "httpNvimResponsePending",
+            open = "httpNvimResponseOk",
+            failed = "httpNvimResponseError",
+        })[view.ws_state] or "httpNvimResponseWarn"
+    end
     if view.status == "Sending..." then
         return "httpNvimResponsePending"
     elseif view.outcome then
@@ -117,25 +131,56 @@ local function highlight_headers(buf, first, lines)
     end
 end
 
---- Highlight the body rows, from `first` to the end, with the tree-sitter parser
---- of `lang`; without one (or without `lang`) the body is plain text.
+--- Highlight rows with the tree-sitter parser of `lang`, one region per
+--- `{ first, last }` (0-based, inclusive); without a parser (or without `lang`)
+--- they are plain text.
 ---@param buf integer
----@param first integer|nil 0-based row of the body's first line
+---@param ranges { [1]: integer, [2]: integer }[]
 ---@param lang "json"|"html"|nil
-local function highlight_body(buf, first, lang)
+local function highlight_body(buf, ranges, lang)
     vim.treesitter.stop(buf)
     vim.b[buf].http_nvim_body_lang = lang
-    if not lang or not first then
+    if not lang or #ranges == 0 then
         return
     end
     local ok, parser = pcall(vim.treesitter.get_parser, buf, lang, { error = false })
     if not ok or not parser then
         return
     end
-    local last = vim.api.nvim_buf_line_count(buf) - 1
-    local last_line = vim.api.nvim_buf_get_lines(buf, last, last + 1, false)[1] or ""
-    parser:set_included_regions({ { { first, 0, last, #last_line } } })
+    local regions = {}
+    for _, range in ipairs(ranges) do
+        local last_line = vim.api.nvim_buf_get_lines(buf, range[2], range[2] + 1, false)[1] or ""
+        table.insert(regions, { { range[1], 0, range[2], #last_line } })
+    end
+    parser:set_included_regions(regions)
     vim.treesitter.highlighter.new(parser)
+end
+
+--- The lines of the WebSocket messages, each under a `>> time` (sent) or
+--- `<< time` (received) line, JSON laid out. Rows are 0-based, counted from `row`.
+---@param messages WsMessage[]
+---@param row integer 0-based row of the first line
+---@return string[] lines, { [1]: integer, [2]: integer }[] json_ranges, { [1]: integer, [2]: string }[] marks Row and group of each `>>`/`<<` line
+local function message_lines(messages, row)
+    local lines, ranges, marks = {}, {}, {}
+    for i, message in ipairs(messages) do
+        if i > 1 then
+            table.insert(lines, "")
+        end
+        table.insert(marks, { row + #lines, message.dir == ">" and "httpNvimWsSent" or "httpNvimWsReceived" })
+        table.insert(lines, message.dir .. message.dir .. " " .. message.time)
+        local text = message.text
+        local is_json = text:match("^%s*[{%[]") and not json.first_error(json.check(text))
+        if is_json then
+            text = json.format(text, "  ") or text
+        end
+        local first = row + #lines
+        vim.list_extend(lines, vim.split((text:gsub("\r\n", "\n")), "\n", { plain = true }))
+        if is_json then
+            table.insert(ranges, { first, row + #lines - 1 })
+        end
+    end
+    return lines, ranges, marks
 end
 
 --- The window showing the response in the current tab page, else the main-area
@@ -174,11 +219,32 @@ local function show(view, reveal)
             vim.list_extend(lines, block)
         end
     end
-    local body_row
+    local body_ranges, message_marks = {}, {}
+    local body_lang = view.body_lang
+    if view.messages and #view.messages > 0 then
+        table.insert(lines, "")
+        local more
+        more, body_ranges, message_marks = message_lines(view.messages, #lines)
+        vim.list_extend(lines, more)
+        body_lang = "json"
+    end
     if #view.body > 0 then
         table.insert(lines, "")
-        body_row = #lines
+        if not view.websocket then
+            body_ranges = { { #lines, #lines + #view.body - 1 } }
+        end
         vim.list_extend(lines, view.body)
+    end
+
+    -- Windows whose cursor is on the last line follow new lines, as WebSocket messages arrive
+    local following = {}
+    if shown == view then
+        local count = vim.api.nvim_buf_line_count(buf)
+        for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+            if vim.api.nvim_win_get_cursor(win)[1] == count then
+                table.insert(following, win)
+            end
+        end
     end
 
     vim.bo[buf].modifiable = true
@@ -195,7 +261,13 @@ local function show(view, reveal)
     for _, at in ipairs(headers_at) do
         highlight_headers(buf, at[1], at[2])
     end
-    highlight_body(buf, body_row, view.body_lang)
+    for _, mark in ipairs(message_marks) do
+        vim.api.nvim_buf_set_extmark(buf, ns, mark[1], 0, { end_col = #lines[mark[1] + 1], hl_group = mark[2] })
+    end
+    highlight_body(buf, body_ranges, body_lang)
+    for _, win in ipairs(following) do
+        vim.api.nvim_win_set_cursor(win, { #lines, 0 })
+    end
 
     if not reveal then
         return

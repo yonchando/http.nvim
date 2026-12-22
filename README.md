@@ -6,6 +6,7 @@ Keep your API requests in Postman collections and browse, edit and send them wit
 - Edit a request as a `.http` file (JetBrains HTTP Client format) and save it back to the collection
 - Keep environment variables per collection and use them in requests as `{{key}}`
 - Send a request with curl and see it in a response buffer in the main window: method and URL, request headers with the body as sent, response headers, then the body, highlighted as JSON or HTML (and a warning when a JSON body you send doesn't parse)
+- Open WebSocket connections (`WEBSOCKET ws://...`), send messages written in the request or typed afterwards, and watch the messages come in
 
 > [!CAUTION]
 > **Breaking changes.** This is a rewrite. Requests now live in Postman collections browsed from a panel, instead of being run from any `.http` file. The `:HttpRun`, `:HttpResult`, `:HttpRerun`, `:HttpClose` and `:HttpHistory` commands are gone, and so are `http.last_result` and the old keymaps.
@@ -25,6 +26,7 @@ Keep your API requests in Postman collections and browse, edit and send them wit
 - Neovim with the tree-sitter `http` parser (`:TSInstall http`)
 - [nui.nvim](https://github.com/MunifTanjim/nui.nvim)
 - curl (`sudo apt install -y curl`)
+- [websocat](https://github.com/vi/websocat), only for WebSocket requests
 
 ## Installation
 
@@ -149,6 +151,26 @@ The language server also checks a JSON body as you type (a trailing comma, an un
 
 Press `e` on the environment variables in the panel to edit them as `KEY=value` lines, like a `.env` file. `# KEY=value` is a disabled variable, which `{{key}}` doesn't use. `KEY=value # secret` marks a secret variable (Postman type `secret`), whose value the panel shows as `********`.
 
+### WebSocket requests
+
+A `WEBSOCKET` request opens a connection (with [websocat](https://github.com/vi/websocat)) and sends the messages in its body, separated by `===` lines. `=== wait-for-server` waits for a message from the server before sending the next one; repeat it to wait for more. `//` lines are comments, and `Content-Type` only tells how to highlight the messages (it isn't sent):
+
+```http
+### chat
+WEBSOCKET ws://localhost:8080/ws
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "type": "subscribe", "channel": "orders" }
+=== wait-for-server
+// sent once the server answered
+{ "type": "ping" }
+```
+
+In the edit buffer each message is highlighted on its own (as JSON when `Content-Type` says so, or when it starts with `{` or `[`), with `===` as `httpNvimWsSeparator` (links to `Delimiter`), `wait-for-server` as `httpNvimWsKeyword` (links to `Keyword`) and `//` lines as `Comment`.
+
+The response buffer shows the messages as they come and go: `>>` sent, `<<` received, each with its time, JSON laid out. Press `i` there to write another message in a small window below it, then `<CR>` (in normal mode) to send it. `<C-c>` closes the connection, and sending another request closes it too. Pre-request scripts run as usual; response handlers, the cookie jar and `timeout` don't apply.
+
 ### Commands
 
 | Command | Description |
@@ -179,7 +201,7 @@ vim.keymap.set("n", "<leader>hre", http.run_last, { desc = "http-nvim: send the 
 | `send()` | Send the request: the edit buffer as it is now, or the request under the cursor in the panel |
 | `preview_last()` | Show the last response again |
 | `run_last()` | Send the last request again |
-| `cancel_last()` | Cancel the running request (its response handlers don't run) |
+| `cancel_last()` | Cancel the running request (its response handlers don't run), or close the WebSocket connection |
 
 The keys inside the plugin's buffers are fixed:
 
@@ -202,7 +224,10 @@ The keys inside the plugin's buffers are fixed:
 | `<CR>` | request edit buffer | Send the request |
 | `?` | request edit and scripts buffers | Show the script API and dynamic variables |
 | `q` | response buffer | Back to the buffer shown before it |
-| `<C-c>` | response buffer | Cancel the running request |
+| `<C-c>` | response buffer | Cancel the running request, or close the WebSocket connection |
+| `i` | response buffer | Write a message to send on the WebSocket connection |
+| `<CR>` | WebSocket message window | Send the message |
+| `q` | WebSocket message window | Close it |
 
 See `:help http-nvim` for details.
 
@@ -213,5 +238,4 @@ See `:help http-nvim` for details.
 - [x] Send a request and show the result
 - [x] Read the response in `.http` and set environment variables from it
 - [x] Support cookie sessions
-- [ ] Support WebSocket requests
-- [ ] Support HTML and other content types in the response
+- [x] Support WebSocket requests

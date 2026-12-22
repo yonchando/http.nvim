@@ -29,7 +29,10 @@ local help_keys = {
     { key = "<CR>",     desc = "[Request] Send the request" },
     { key = "?",        desc = "[Request] Show the script API (scripts buffers too)" },
     { key = "q",        desc = "[Response] Close, go back to the previous buffer" },
-    { key = "<C-c>",    desc = "[Response] Cancel the running request" },
+    { key = "<C-c>",    desc = "[Response] Cancel the running request, close the WebSocket" },
+    { key = "i",        desc = "[Response] Write a WebSocket message" },
+    { key = "<CR>",     desc = "[Message] Send the WebSocket message" },
+    { key = "q",        desc = "[Message] Close the message window" },
     { key = "<Esc>, q", desc = "[Popup] Close" },
 }
 
@@ -40,7 +43,7 @@ local api_keys = {
     { key = "send()",         desc = "Send the request (edit buffer or panel)" },
     { key = "preview_last()", desc = "Show the last response again" },
     { key = "run_last()",     desc = "Send the last request again" },
-    { key = "cancel_last()",  desc = "Cancel the running request" },
+    { key = "cancel_last()",  desc = "Cancel the running request, close the WebSocket" },
 }
 
 --- What `run/handler.lua` reads; keep in sync with it and `lsp.lua`'s `script_items`.

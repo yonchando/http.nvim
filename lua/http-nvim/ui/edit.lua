@@ -467,6 +467,7 @@ edit = function()
     state.edit_bufs[node] = bufnr
     lsp.attach(bufnr)
     require("http-nvim.ui.query").attach(bufnr)
+    require("http-nvim.ui.ws_body").attach(bufnr)
 
     vim.keymap.set("n", "<CR>", function()
         send_buffer(bufnr)

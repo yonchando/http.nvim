@@ -7,6 +7,7 @@ local handler = require("http-nvim.run.handler")
 local json = require("http-nvim.format.json")
 local jetbrains = require("http-nvim.format.jetbrains")
 local state = require("http-nvim.state")
+local websocket = require("http-nvim.run.websocket")
 
 local expand_env = env.expand_env
 
@@ -28,6 +29,9 @@ local last_view = nil
 ---@field body_lang "json"|"html"|nil Language of the body, highlighted with its tree-sitter parser
 ---@field job vim.async.Task|vim.SystemObj|nil While the request runs: the task running curl (Neovim 0.13+), else curl's process
 ---@field outcome "cancelled"|"timeout"|nil Why the request stopped early, so the status says so
+---@field websocket boolean|nil A `WEBSOCKET` request: `messages` instead of a response
+---@field messages WsMessage[]|nil The WebSocket messages sent and received, in order
+---@field ws_state "connecting"|"open"|"closed"|"failed"|nil Where the WebSocket connection stands
 
 --- Scripts run around a request, in order.
 ---@class RequestScripts
@@ -281,6 +285,15 @@ local function with_headers(request, headers)
     return request
 end
 
+--- The headers of a WebSocket handshake, as `> ` lines below the request line.
+---@param request PostmanRequest|string
+---@return string[]
+local function websocket_headers(request)
+    return vim.tbl_map(function(header)
+        return "> " .. header.key .. ": " .. header.value
+    end, websocket.headers(request))
+end
+
 --- Fill `view` from curl's result and show it, then run the response handlers.
 ---@param view ResponseView
 ---@param result vim.SystemCompleted
@@ -335,7 +348,32 @@ local function send_request(request, scripts, node)
     if scripts and #scripts.prerequest > 0 then
         sent = with_headers(request, handler.run(scripts.prerequest, nil, handler_request(request)))
     end
+    -- Only one connection at a time: a new request closes the open one
+    websocket.close()
     local args, method, url, body = curl_args(sent)
+    if method:upper() == "WEBSOCKET" then
+        -- No response handlers and no timeout: the connection stays open until closed
+        ---@type ResponseView
+        local view = {
+            request = request,
+            scripts = scripts,
+            node = node,
+            request_line = method .. " " .. url,
+            status = "Connecting...",
+            request_headers = websocket_headers(sent),
+            response_headers = {},
+            body = {},
+            websocket = true,
+            messages = {},
+            ws_state = "connecting",
+        }
+        last_view = view
+        show_view(view, true)
+        websocket.connect(view, sent, url, function(v)
+            show_view(v, false)
+        end)
+        return
+    end
     check_json_body(args, body)
     ---@type ResponseView
     local view = {
@@ -447,9 +485,18 @@ local function run_last()
     send_request(node.request, scripts_for(node), node)
 end
 
---- Stop the last request's curl process while it waits for its response.
+--- Stop the last request's curl process while it waits for its response, or
+--- close its WebSocket connection.
 local function cancel_last()
     local view = last_view
+    if view and view.websocket then
+        if not websocket.is_open(view) then
+            vim.notify("http-nvim: the WebSocket connection is closed")
+            return
+        end
+        websocket.close()
+        return
+    end
     if not view or not view.job then
         vim.notify("http-nvim: no request running")
         return
@@ -462,8 +509,18 @@ local function cancel_last()
     end
 end
 
+--- Send a message on the open WebSocket connection, `{{key}}` filled in.
+---@param text string
+---@return boolean sent
+local function send_message(text)
+    return websocket.send(text, function(view)
+        show_view(view, false)
+    end)
+end
+
 return {
     cancel_last = cancel_last,
+    send_message = send_message,
     send_request = send_request,
     scripts_for = scripts_for,
     preview_last = preview_last,

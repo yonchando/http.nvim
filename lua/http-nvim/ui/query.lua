@@ -20,7 +20,7 @@ local priority = 150
 
 local methods = {
     GET = true, POST = true, PUT = true, PATCH = true, DELETE = true,
-    HEAD = true, OPTIONS = true, TRACE = true, CONNECT = true,
+    HEAD = true, OPTIONS = true, TRACE = true, CONNECT = true, WEBSOCKET = true,
 }
 
 ---@alias QuerySpan { [1]: integer, [2]: integer, [3]: string|nil } Start, end (0-based, end-exclusive), group

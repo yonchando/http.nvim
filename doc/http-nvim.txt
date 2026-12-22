@@ -10,6 +10,7 @@ CONTENTS                                              *http-nvim-contents*
   5. Highlights ...................... |http-nvim-highlights|
   6. Response handler ................ |http-nvim-response-handler|
   7. Scripts ......................... |http-nvim-scripts|
+  8. WebSocket requests .............. |http-nvim-websocket|
 
 ==============================================================================
 1. INTRODUCTION                                          *http-nvim-intro*
@@ -30,6 +31,8 @@ browse, edit and send them without leaving Neovim.
 - Set them before a request with a `< {% %}` pre-request script, and run
   scripts around every request of the collection or a folder, see
   |http-nvim-scripts|.
+- Open WebSocket connections and send and watch messages, see
+  |http-nvim-websocket|.
 
 Each collection lives in its own folder, holding `collection.json` (a
 Postman v2.1 collection) and `env.json` (a Postman environment), so both
@@ -42,6 +45,7 @@ Requirements:
 - Neovim with the tree-sitter `http` parser (`:TSInstall http`)
 - nui.nvim
 - curl
+- websocat, only for WebSocket requests (|http-nvim-websocket|)
 
 Quick start:
 1. `:Http create my-api` to create a collection.
@@ -208,6 +212,7 @@ cancel_last()       Stop the last request while it waits for its
                     response (curl is stopped). See also the `timeout`
                     option (|http-nvim-config|). The status shows
                     "Cancelled" and the response handlers don't run.
+                    For a WebSocket request, close its connection.
 
 Keys in the request edit buffer:
 
@@ -262,7 +267,15 @@ q                   Close the panel (not when it is the last window).
 Keys in the response buffer:
 
 q                   Go back to the buffer shown before it.
-<C-c>               Cancel the running request, as cancel_last() does.
+<C-c>               Cancel the running request, as cancel_last() does,
+                    or close the WebSocket connection.
+i                   Write a message to send on the open WebSocket
+                    connection (|http-nvim-websocket|).
+
+Keys in the WebSocket message window:
+
+<CR>                Send the message (normal mode).
+q                   Close the window.
 
                                                    *http-nvim-response*
 Response buffer ~
@@ -351,6 +364,8 @@ The response buffer (|http-nvim-response|) uses httpNvimMethod and:
   httpNvimResponseWarn       Status 3xx and 4xx             links to DiagnosticWarn
   httpNvimResponseError      Status 5xx, curl failure       links to DiagnosticError
   httpNvimResponsePending    "Sending..."                   links to Comment
+  httpNvimWsSent             `>> time` before a message sent  links to DiagnosticInfo
+  httpNvimWsReceived         `<< time` before one received    links to DiagnosticOk
 
 ==============================================================================
 6. RESPONSE HANDLER                           *http-nvim-response-handler*
@@ -522,5 +537,57 @@ A header set by a later pre-request script replaces one set by an earlier
 script. Each step sees what the earlier ones set with `client.global.get()`, and
 the variables are saved to `env.json` at the end of each step. Postman
 scripts (`pm.*`) imported with a collection are kept, but do nothing here.
+
+==============================================================================
+8. WEBSOCKET REQUESTS                               *http-nvim-websocket*
+
+A request with the method `WEBSOCKET` opens a WebSocket connection, with
+websocat (https://github.com/vi/websocat, which must be in $PATH), and
+sends the messages in its body: >http
+
+    ### chat
+    WEBSOCKET ws://localhost:8080/ws
+    Authorization: Bearer {{token}}
+    Content-Type: application/json
+
+    { "type": "subscribe", "channel": "orders" }
+    === // a message separator
+    { "type": "hello" }
+    === wait-for-server
+    // sent once the server answered
+    { "type": "ping" }
+<
+- `===` lines separate the messages, which may span several lines.
+- `=== wait-for-server` waits for one message from the server before
+  sending the next; repeat the line to wait for more.
+- `//` lines are comments, and so is `// ...` after `===`.
+- The headers go with the handshake, except `Content-Type`, which only
+  tells how to highlight the messages.
+- `{{key}}` is replaced in the URL, the headers and the messages.
+
+The language server checks and formats each JSON message on its own, and
+each one is highlighted on its own (as JSON when `Content-Type` says so, or
+without one when it starts with `{` or `[`), with these groups:
+
+  httpNvimWsSeparator  `===`                    links to Delimiter
+  httpNvimWsKeyword    `wait-for-server`        links to Keyword
+
+and `//` comments as |hl-Comment|.
+
+The response buffer (|http-nvim-response|) shows the URL with the state of
+the connection ("Connecting...", "Connected", "Closed after ..."), the
+headers sent, then the messages as they come and go, each under `>> time`
+(sent) or `<< time` (received), JSON laid out. With the cursor on its last
+line, it follows new messages. When websocat fails, its message comes last.
+
+Press `i` in the response buffer to write another message in a window
+below it, then <CR> in normal mode to send it; the window is emptied for
+the next one, and q closes it. <C-c> in the response buffer (or
+|cancel_last()|) closes the connection; sending another request closes it
+too, since there is one at a time.
+
+Pre-request scripts run before connecting, as for any request. Response
+handlers don't run, the cookie jar isn't used and the `timeout` option
+doesn't apply.
 
  vim:tw=78:ts=8:ft=help:norl:

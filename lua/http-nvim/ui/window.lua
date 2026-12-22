@@ -13,15 +13,19 @@ local function is_main_win(win)
         and vim.api.nvim_win_get_config(win).relative == ""
 end
 
+--- Showing the response buffer or the WebSocket compose buffer below it.
 ---@param win integer
 ---@return boolean
 local function shows_response(win)
-    return vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "http-nvim-response"
+    local buf = vim.api.nvim_win_get_buf(win)
+    return vim.bo[buf].filetype == "http-nvim-response"
+        or vim.api.nvim_buf_get_name(buf) == "http-nvim-ws-message://Message"
 end
 
 --- The current window if it is in the main area, else the window used before it,
 --- else any main-area window; nil when only the panel is open. A window showing
---- the response buffer is only taken when there is no other.
+--- the response buffer (or the WebSocket compose buffer) is only taken when there
+--- is no other.
 ---@return integer|nil
 local function main_win()
     local candidates = { vim.api.nvim_get_current_win(), vim.fn.win_getid(vim.fn.winnr("#")) }

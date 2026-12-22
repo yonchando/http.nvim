@@ -15,7 +15,7 @@ local state = require("http-nvim.state")
 local kind = vim.lsp.protocol.CompletionItemKind
 local snippet_format = vim.lsp.protocol.InsertTextFormat.Snippet
 
-local methods = { "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS" }
+local methods = { "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "WEBSOCKET" }
 
 local media_types = {
     "application/json",
@@ -354,18 +354,33 @@ end
 --- starts with `{` or `[`.
 ---@param lines string[]
 ---@return { first: integer, last: integer }[] bodies 1-based rows, inclusive
+---@return WsBodyLayout ws The parts of the `WEBSOCKET` requests' bodies
 local function json_bodies(lines)
     local bodies = {}
-    local stage, content_type, first, last, in_script
-    local function finish()
+    ---@class WsBodyLayout
+    ---@field messages { first: integer, last: integer, json: boolean }[] Each message, 1-based rows, inclusive
+    ---@field separators integer[] Rows of the `===` lines
+    ---@field comments integer[] Rows of the `//` lines in the body (some may sit inside a message)
+    local ws = { messages = {}, separators = {}, comments = {} }
+    local stage, content_type, first, last, in_script, websocket
+    --- Add the body part `first..last` if it is JSON
+    local function finish_part()
         if first and last then
             local media = content_type and vim.trim(content_type:lower():match("^[^;]*"))
             local starts = vim.trim(lines[first]):sub(1, 1)
-            if (media and media:match("[/+]json$")) or (not media and (starts == "{" or starts == "[")) then
+            local json = (media and media:match("[/+]json$")) or (not media and (starts == "{" or starts == "["))
+            if json then
                 table.insert(bodies, { first = first, last = last })
             end
+            if websocket then
+                table.insert(ws.messages, { first = first, last = last, json = json and true or false })
+            end
         end
-        stage, content_type, first, last = "request", nil, nil, nil
+        first, last = nil, nil
+    end
+    local function finish()
+        finish_part()
+        stage, content_type, websocket = "request", nil, false
     end
     finish()
     for i, line in ipairs(lines) do
@@ -379,6 +394,7 @@ local function json_bodies(lines)
                 in_script = not text:match("%%}$")
             elseif text ~= "" and not text:match("^#") and not text:match("^//") then
                 stage = "headers"
+                websocket = text:match("^WEBSOCKET%s") ~= nil
             end
         elseif stage == "headers" then
             if text == "" then
@@ -392,6 +408,13 @@ local function json_bodies(lines)
         elseif stage == "body" then
             if text:match("^>%s*%S") or text:match("^<>") then
                 stage = "done"
+            elseif websocket and text:match("^===") then
+                -- A WebSocket request's messages, each checked on its own
+                finish_part()
+                table.insert(ws.separators, i)
+            elseif websocket and text:match("^//") then
+                -- A comment around a message (one inside it stays in its range)
+                table.insert(ws.comments, i)
             elseif text ~= "" then
                 first = first or i
                 last = i
@@ -399,7 +422,7 @@ local function json_bodies(lines)
         end
     end
     finish()
-    return bodies
+    return bodies, ws
 end
 
 ---@param lines string[]
@@ -563,4 +586,5 @@ end
 return {
     attach = attach,
     format_bodies = format_bodies,
+    json_bodies = json_bodies,
 }

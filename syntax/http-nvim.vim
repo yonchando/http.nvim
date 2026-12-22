@@ -30,7 +30,7 @@ syn match httpNvimItemCount /^\s*\zs(\d\+)/hs=s+1,he=e-1 contained nextgroup=htt
 syn match httpNvimFoldCount /(\d\+)/hs=s+1,he=e-1 contained nextgroup=httpNvimItem skipwhite
 
 " Requests:  "    GET list users", and " ƒ" after an item that has scripts
-syn match httpNvimMethod /^\s*\zs\%(GET\|POST\|PUT\|PATCH\|DELETE\|HEAD\|OPTIONS\)\ze\s\+[^=[:space:]]/ contained nextgroup=httpNvimRequest skipwhite
+syn match httpNvimMethod /^\s*\zs\%(GET\|POST\|PUT\|PATCH\|DELETE\|HEAD\|OPTIONS\|WEBSOCKET\)\ze\s\+[^=[:space:]]/ contained nextgroup=httpNvimRequest skipwhite
 syn match httpNvimRequest /.\{-}\ze\%( ƒ\)\=$/ contained nextgroup=httpNvimScriptMark
 syn match httpNvimItem      /.\{-}\ze\%( ƒ\)\=$/ contained nextgroup=httpNvimScriptMark
 syn match httpNvimScriptMark / ƒ$/ contained
