@@ -21,9 +21,23 @@ Keep your API requests in Postman collections and browse, edit and send them wit
 > vim.pack.add({ { src = "https://github.com/yonchando/http.nvim", version = "v0.1.0" } })
 > ```
 
+> [!IMPORTANT]
+> **`main` requires Neovim 0.13 or later.** On an older Neovim, use release [`v0.2.1`](https://github.com/yonchando/http.nvim/releases/tag/v0.2.1):
+>
+> ```lua
+> -- lazy.nvim
+> { "yonchando/http.nvim", tag = "v0.2.1", dependencies = { "MunifTanjim/nui.nvim" } }
+>
+> -- vim.pack (Neovim 0.12)
+> vim.pack.add({
+>     "https://github.com/MunifTanjim/nui.nvim",
+>     { src = "https://github.com/yonchando/http.nvim", version = "v0.2.1" },
+> })
+> ```
+
 ## Requirements
 
-- Neovim with the tree-sitter `http` parser (`:TSInstall http`)
+- Neovim 0.13+ with the tree-sitter `http` parser (`:TSInstall http`)
 - [nui.nvim](https://github.com/MunifTanjim/nui.nvim)
 - curl (`sudo apt install -y curl`)
 - [websocat](https://github.com/vi/websocat), only for WebSocket requests
@@ -67,7 +81,7 @@ require("http-nvim").setup({
     -- Format the JSON body (one key per line, by 'shiftwidth') when an edit buffer is saved
     format_on_save = true,
     -- Stop a request still running after this many ms ("Timed out"), or false for none.
-    -- On Neovim 0.13+ requests run in a vim.async task, closed on cancel or timeout.
+    -- Requests run in a vim.async task, closed on cancel or timeout.
     timeout = false,
     -- Where the panel opens ("left", "right", "top" or "bottom") and its width
     -- (or height): a number of columns, or a percentage like "30%"

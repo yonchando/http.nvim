@@ -58,7 +58,7 @@ Postman v2.1 shapes to handle: `request` may be a bare URL string (method defaul
 
 ## Development
 
-There is no build step, test suite, or linter config beyond `.luarc.json` (lua-language-server: LuaJIT runtime, `vim` global, strict table shapes). Runtime requirements: Neovim with the tree-sitter `http` parser (`:TSInstall http`) and nui.nvim.
+There is no build step, test suite, or linter config beyond `.luarc.json` (lua-language-server: LuaJIT runtime, `vim` global, strict table shapes). Runtime requirements: Neovim 0.13+ (older versions use release `v0.2.1`, branch `release/v0.2.1`) with the tree-sitter `http` parser (`:TSInstall http`) and nui.nvim.
 
 Run the plugin locally:
 

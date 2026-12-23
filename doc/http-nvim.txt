@@ -42,7 +42,8 @@ responses are saved there and sent with its next requests, see
 |:HttpCookies|.
 
 Requirements:
-- Neovim with the tree-sitter `http` parser (`:TSInstall http`)
+- Neovim 0.13+ with the tree-sitter `http` parser (`:TSInstall http`). On an
+  older Neovim, use release `v0.2.1`.
 - nui.nvim
 - curl
 - websocat, only for WebSocket requests (|http-nvim-websocket|)
@@ -120,10 +121,9 @@ timeout             Stop a request still running after this many
                     milliseconds: the response buffer then shows
                     "Timed out after" and the response handlers don't
                     run. `false` (the default) waits as long as curl
-                    does; |cancel_last()| stops a request by hand. On
-                    Neovim 0.13+ the request runs in a |vim.async| task,
-                    closed on cancel or timeout; before that, curl's
-                    process is killed. >lua
+                    does; |cancel_last()| stops a request by hand. The
+                    request runs in a |vim.async| task, closed on cancel
+                    or timeout. >lua
 
     require("http-nvim").setup({
         timeout = 30000,
