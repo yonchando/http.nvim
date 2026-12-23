@@ -41,6 +41,9 @@ them, `cookie` is the collection's curl cookie jar: cookies set by
 responses are saved there and sent with its next requests, see
 |:HttpCookies|.
 
+This is the release for Neovim below 0.13 (v0.2.1). On Neovim 0.13 or later,
+use the `main` branch.
+
 Requirements:
 - Neovim with the tree-sitter `http` parser (`:TSInstall http`)
 - nui.nvim
@@ -120,10 +123,8 @@ timeout             Stop a request still running after this many
                     milliseconds: the response buffer then shows
                     "Timed out after" and the response handlers don't
                     run. `false` (the default) waits as long as curl
-                    does; |cancel_last()| stops a request by hand. On
-                    Neovim 0.13+ the request runs in a |vim.async| task,
-                    closed on cancel or timeout; before that, curl's
-                    process is killed. >lua
+                    does; |cancel_last()| stops a request by hand.
+                    Either way curl's process is killed. >lua
 
     require("http-nvim").setup({
         timeout = 30000,

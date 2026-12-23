@@ -27,7 +27,7 @@ local last_view = nil
 ---@field response_headers string[] curl's `< ` lines
 ---@field body string[] The response body (JSON laid out), or curl's error
 ---@field body_lang "json"|"html"|nil Language of the body, highlighted with its tree-sitter parser
----@field job vim.async.Task|vim.SystemObj|nil While the request runs: the task running curl (Neovim 0.13+), else curl's process
+---@field job vim.SystemObj|nil While the request runs: curl's process
 ---@field outcome "cancelled"|"timeout"|nil Why the request stopped early, so the status says so
 ---@field websocket boolean|nil A `WEBSOCKET` request: `messages` instead of a response
 ---@field messages WsMessage[]|nil The WebSocket messages sent and received, in order
@@ -400,37 +400,6 @@ local function send_request(request, scripts, node)
         show_view(view, false)
     end
 
-    if vim.async then
-        local async = vim.async
-        -- Closing the task (cancel_last, or the timeout) stops curl
-        view.job = async.run(function()
-            local curl = async.run(function()
-                return async.await(3, vim.system, args, { text = true })
-            end)
-            if config.timeout then
-                return async.timeout(config.timeout, curl)
-            end
-            return async.await(curl)
-        end)
-        view.job:on_complete(vim.schedule_wrap(function(err, result)
-            view.job = nil
-            if err == "timeout" and view.outcome == nil then
-                view.outcome = "timeout"
-            elseif err == "closed" and view.outcome == nil then
-                view.outcome = "cancelled"
-            end
-            if view.outcome then
-                show_stopped()
-            elseif err ~= nil then
-                view.status = "Failed: " .. tostring(err)
-                show_view(view, false)
-            else
-                on_result(view, result, elapsed(), body, scripts, sent)
-            end
-        end))
-        return
-    end
-
     -- vim.system kills curl after `timeout` and exits with code 124
     view.job = vim.system(args, { text = true, timeout = config.timeout }, vim.schedule_wrap(function(result)
         view.job = nil
@@ -502,11 +471,7 @@ local function cancel_last()
         return
     end
     view.outcome = "cancelled"
-    if vim.async then
-        view.job:close() ---@diagnostic disable-line: missing-parameter
-    else
-        view.job:kill(15)
-    end
+    view.job:kill(15)
 end
 
 --- Send a message on the open WebSocket connection, `{{key}}` filled in.

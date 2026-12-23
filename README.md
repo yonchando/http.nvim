@@ -23,6 +23,8 @@ Keep your API requests in Postman collections and browse, edit and send them wit
 
 ## Requirements
 
+This is the release for Neovim below 0.13. On Neovim 0.13 or later, use the `main` branch.
+
 - Neovim with the tree-sitter `http` parser (`:TSInstall http`)
 - [nui.nvim](https://github.com/MunifTanjim/nui.nvim)
 - curl (`sudo apt install -y curl`)
@@ -35,6 +37,7 @@ Keep your API requests in Postman collections and browse, edit and send them wit
 ```lua
 return {
     "yonchando/http.nvim",
+    tag = "v0.2.1",
     dependencies = { "MunifTanjim/nui.nvim" },
     config = function()
         require("http-nvim").setup()
@@ -47,7 +50,7 @@ return {
 ```lua
 vim.pack.add({
     "https://github.com/MunifTanjim/nui.nvim",
-    "https://github.com/yonchando/http.nvim",
+    { src = "https://github.com/yonchando/http.nvim", version = "v0.2.1" },
 })
 require("http-nvim").setup()
 ```
@@ -67,7 +70,6 @@ require("http-nvim").setup({
     -- Format the JSON body (one key per line, by 'shiftwidth') when an edit buffer is saved
     format_on_save = true,
     -- Stop a request still running after this many ms ("Timed out"), or false for none.
-    -- On Neovim 0.13+ requests run in a vim.async task, closed on cancel or timeout.
     timeout = false,
     -- Where the panel opens ("left", "right", "top" or "bottom") and its width
     -- (or height): a number of columns, or a percentage like "30%"
